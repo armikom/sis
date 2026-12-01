@@ -1,0 +1,4 @@
+import 'package:go_router/go_router.dart';
+
+final List<RouteBase> examShellRoutes = [];
+final List<RouteBase> examRootRoutes = [];

@@ -1,0 +1,56 @@
+name: sis_mobile
+description: "SIS — yoklama, sınav sonuçları ve soru havuzu"
+publish_to: 'none' # Remove this line if you wish to publish to pub.dev
+version: 1.0.0+1
+environment:
+  sdk: ^3.14.0
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  go_router: ^18.1.5
+  dio: ^5.11.1
+  cookie_jar: ^4.0.9
+  dio_cookie_manager: ^3.5.0
+  path_provider: ^2.1.6
+  shared_preferences: ^2.5.6
+  intl: ^0.20.3
+  crypto: ^3.0.8
+  qr_flutter: ^4.1.0
+  mobile_scanner: ^7.5.0
+  geolocator: ^14.1.2
+  flutter_widget_from_html_core: ^0.17.4
+  fl_chart: ^1.3.2
+  url_launcher: ^6.3.3
+  file_picker: ^13.4.1
+  pdf: ^3.13.1
+  printing: ^5.15.1
+  flutter_animate: ^4.5.2
+  web: ^1.1.2
+  share_plus: ^13.3.1
+  markdown: ^7.3.1
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+flutter:
+  uses-material-design: true
+  fonts:
+    - family: Plex
+      fonts:
+        - asset: assets/fonts/PlexSans-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/PlexSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/PlexSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/PlexSans-Bold.ttf
+          weight: 700
+    - family: PlexMono
+      fonts:
+        - asset: assets/fonts/PlexMono-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/PlexMono-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/PlexMono-SemiBold.ttf
+          weight: 600
