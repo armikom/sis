@@ -22,3 +22,11 @@ agent-transcripts
 # Env files
 .env
 deploy/.env
+
+# Flutter app: only the web build inputs are needed (lib, web, assets, pubspec)
+mobile/build
+mobile/.dart_tool
+mobile/android
+mobile/ios
+mobile/test
+mobile/dist

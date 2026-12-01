@@ -52,7 +52,8 @@ extension JsonRead on Map<String, dynamic> {
 
   List<String> strings(String key) => (this[key] as List?)?.map((e) => e.toString()).toList() ?? const [];
 
-  Map<String, dynamic>? map(String key) {
+  /// A nested object, or null. (Not called `map`: Map.map would hide it.)
+  Map<String, dynamic>? obj(String key) {
     final v = this[key];
     return v is Map ? Map<String, dynamic>.from(v) : null;
   }

@@ -1,0 +1,83 @@
+# SIS Flutter app — throw-away test stack (no published ports, nothing persistent).
+#   docker build -t sis-app:dev ../..                       # from the repository root: server + Angular + Flutter web
+#   docker compose -f tool/dev-compose.yml up -d --wait     # server (dev profile: admin / admin123) + empty PostgreSQL + browser
+#   tool/preview.sh --seed                                  # demo data, then the screenshot tour → build/shots
+#   docker compose -f tool/dev-compose.yml down -v          # when done
+name: sisdev
+
+x-hardening: &hardening
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  logging:
+    driver: json-file
+    options: { max-size: "5m", max-file: "2" }
+
+services:
+  db:
+    <<: *hardening
+    image: postgres:17
+    cap_add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
+    tmpfs: ["/tmp", "/var/run/postgresql", "/var/lib/postgresql/data"]
+    shm_size: 64m
+    pids_limit: 100
+    mem_limit: 256m
+    cpus: 1.0
+    environment:
+      POSTGRES_DB: sis
+      POSTGRES_USER: sis
+      POSTGRES_PASSWORD: devonly
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sis -d sis"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks: [internal]
+
+  app:
+    <<: *hardening
+    image: sis-app:dev
+    read_only: true
+    tmpfs: ["/tmp", "/app/data"]
+    pids_limit: 300
+    mem_limit: 640m
+    cpus: 2.0
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      # dev profile: cookies without Secure (plain http inside the test network), admin / admin123.
+      SPRING_PROFILES_ACTIVE: dev
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/sis
+      SPRING_DATASOURCE_USERNAME: sis
+      SPRING_DATASOURCE_PASSWORD: devonly
+      APP_MASTER_SECRET: dGVzdC1tYXN0ZXItc2VjcmV0LWtleS0zMi1ieXRlcyE=
+      APP_PUBLIC_BASE_URL: http://app:8080
+      APP_FRAMES_DIR: /app/data/frames
+      TZ: Europe/Istanbul
+      JAVA_OPTS: "-XX:MaxRAMPercentage=70.0 -Djava.io.tmpdir=/tmp"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 5s
+      timeout: 5s
+      start_period: 60s
+      retries: 30
+    networks: [internal]
+
+  # Headless browser for the screenshot tour; talks to http://app:8080/app/.
+  pw:
+    <<: *hardening
+    image: mcr.microsoft.com/playwright:v1.58.2-noble
+    user: pwuser
+    working_dir: /home/pwuser
+    command: ["tail", "-f", "/dev/null"]
+    init: true
+    pids_limit: 400
+    mem_limit: 1500m
+    cpus: 2.0
+    shm_size: 256m
+    environment:
+      TZ: Europe/Istanbul
+    networks: [internal]
+
+networks:
+  internal:
+    internal: true

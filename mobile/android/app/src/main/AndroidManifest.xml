@@ -1,6 +1,18 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Yoklama: projeksiyondaki QR kodun okutulması. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- Yoklama: oturum konum doğrulaması istiyorsa (geoMode) yoklama anındaki konum. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Yoklama: sınıftaki Bluetooth cihazıyla isteğe bağlı ek doğrulama (bleMode). Tarama konum için kullanılmaz. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <application
-        android:label="sis_mobile"
+        android:label="SIS"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

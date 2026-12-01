@@ -772,6 +772,17 @@ class ApiIntegrationTest {
         mvc.perform(get("/")).andExpect(header().string("Permissions-Policy", containsString("camera=(self)")))
                 .andExpect(header().string("Content-Security-Policy", containsString("'wasm-unsafe-eval'")));
 
+        // Flutter web app under /app/: its own shell (never the Angular one), revalidated with a content ETag.
+        for (String shell : new String[] {"/app", "/app/", "/app/index.html"}) {
+            mvc.perform(get(shell))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Cache-Control", "no-cache"))
+                    .andExpect(header().exists("ETag"))
+                    .andExpect(content().string(containsString("flutter_bootstrap.js")));
+        }
+        mvc.perform(get("/app/courses/5")).andExpect(status().isNotFound());
+        mvc.perform(get("/app/main.dart.js.map")).andExpect(status().isNotFound());
+
         assumeTrue(new ClassPathResource("static/index.html").exists(), "frontend build not on classpath");
         mvc.perform(get("/t/sessions/5"))
                 .andExpect(status().isOk())

@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Sis Mobile</string>
+	<string>SIS</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>sis_mobile</string>
+	<string>SIS</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -24,6 +24,12 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Yoklamaya katılmak için projeksiyondaki QR kodu kamerayla okutursunuz.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Dersin yoklaması konum doğrulaması istiyorsa, yoklama anındaki konumunuz kaydedilir.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Sınıftaki yoklama cihazına bağlanarak derste olduğunuz ek olarak doğrulanır.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

@@ -13,8 +13,8 @@ APP_DIR=/srv/apps/sis
 cd "$(git rev-parse --show-toplevel)"
 
 SHA=$(git rev-parse --short=12 HEAD)
-if ! git diff --quiet HEAD -- src frontend pom.xml Dockerfile .mvn mvnw; then
-  echo "warning: uncommitted changes in src/frontend/pom are NOT deployed (shipping $SHA)" >&2
+if ! git diff --quiet HEAD -- src frontend mobile pom.xml Dockerfile .mvn mvnw; then
+  echo "warning: uncommitted changes in src/frontend/mobile/pom are NOT deployed (shipping $SHA)" >&2
 fi
 
 echo "==> upload source $SHA"

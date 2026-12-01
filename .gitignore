@@ -38,3 +38,6 @@ firmware/ble-beacon/secrets.h
 
 # Not for the public repository: exam answer keys and other course-private migration data
 migration/private/
+
+# Flutter web build copied in by the Docker build
+src/main/resources/static/app/

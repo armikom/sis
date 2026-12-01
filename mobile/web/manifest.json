@@ -1,12 +1,12 @@
 {
-    "name": "sis_mobile",
-    "short_name": "sis_mobile",
+    "name": "SIS — Öğrenci Bilgi Sistemi",
+    "short_name": "SIS",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
+    "background_color": "#F4F5F1",
+    "theme_color": "#2146C7",
     "description": "SIS — yoklama, sınav sonuçları ve soru havuzu",
-    "orientation": "portrait-primary",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {
@@ -31,5 +31,6 @@
             "type": "image/png",
             "purpose": "maskable"
         }
-    ]
+    ],
+    "lang": "tr"
 }

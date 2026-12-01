@@ -10,7 +10,7 @@ server itself under `/app/` (same origin, so the session cookie and CSRF protect
 lib/
   main.dart, app.dart
   core/      api.dart (JSON client `api`, ApiException, errorText)   auth.dart (Auth, Me, MyCourse; global `auth`)
-             json.dart (JsonRead: j.str/integer/flag/date/list/map)   sse.dart (SseSubscription)
+             json.dart (JsonRead: j.str/integer/flag/date/list/obj)   sse.dart (SseSubscription)
              store.dart (Store: device key-value store)   config.dart (apiBase, serverUrl)
              platform*.dart (cookies, SSE, saveFile, openInBrowserTab: web vs native)
              question_labels.dart (exam numbering and option labels)   router.dart (all routes; `state.id('x')`)

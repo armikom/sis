@@ -30,7 +30,8 @@ From a checkout of this repository (github.com/armikom/sis, public) on the Mac; 
 deploy/eas/deploy.sh
 ```
 
-It uploads the source, builds `sis-app:<commit>`, backs up the database,
+It uploads the source, builds `sis-app:<commit>` (server, Angular client and the Flutter web app from `mobile/`,
+served under https://sis.armikom.com/app/; the first build downloads the Flutter SDK, later ones reuse the layer), backs up the database,
 switches `sis-app:current` and waits for the health check. Flyway applies new migrations on start.
 
 Rollback (database migrations are forward-only, restore the pre-deploy backup if a migration ran):

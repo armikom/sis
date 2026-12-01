@@ -11,6 +11,7 @@ One course-centred system that merges **yoklama** (rotating-QR lecture attendanc
   - `pool` — student-written question pool per course (chapters, questions, attempts, discussion, flags, staff review, AI check via OpenRouter, exam builder on the unified exam tables); API in `docs/API-POOL.md`
   - `agent` — MCP server at `/mcp` (personal bearer tokens, course-aware tools for students and staff); see `docs/MCP.md`
 - **Frontend:** Angular 22 (standalone, zoneless, signals), QR decoding via zxing-wasm
+- **Mobile / second web client:** Flutter app in `mobile/` (Android, iOS, web) with the same functions; its web build is served under `/app/` (see `mobile/README.md`)
 - **Database:** PostgreSQL only; schema in `src/main/resources/db/migration` (Flyway)
 - **BLE beacon:** ESP32 firmware in `firmware/` (optional proximity check)
 

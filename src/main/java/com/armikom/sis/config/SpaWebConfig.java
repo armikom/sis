@@ -16,6 +16,12 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.resource.PathResourceResolver;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 @Configuration
@@ -31,6 +37,9 @@ public class SpaWebConfig implements WebMvcConfigurer {
                 // Jar entries all carry the same 1980 timestamp, so Last-Modified would answer 304 with the
                 // previous deployment's index.html; hashed bundles don't need it either.
                 .setUseLastModified(false)
+                // Unhashed files (index.html, the Flutter app's main.dart.js and canvaskit) are revalidated on
+                // every load ("no-cache" below); a content ETag turns that into a 304 when nothing changed.
+                .setEtagGenerator(SpaWebConfig::contentEtag)
                 .resourceChain(true)
                 .addResolver(new PathResourceResolver() {
                     @Override
@@ -38,9 +47,17 @@ public class SpaWebConfig implements WebMvcConfigurer {
                         if (path.startsWith("api/") || path.startsWith("actuator/")) {
                             return null;
                         }
+                        // The Flutter web app (mobile/, built into static/app) lives under /app/ with hash
+                        // URLs, so only its own files and its shell are served there, never the Angular shell.
+                        if (path.equals("app") || path.equals("app/")) {
+                            return existing(location.createRelative("app/index.html"));
+                        }
                         Resource requested = location.createRelative(path);
-                        if (requested.exists() && requested.isReadable()) {
+                        if (requested.exists() && requested.isReadable() && !path.endsWith("/")) {
                             return requested;
+                        }
+                        if (path.startsWith("app/")) {
+                            return null;
                         }
                         // /q/<token> paths contain dots but are SPA deep links (QR URLs).
                         if (path.startsWith("q/")) {
@@ -53,7 +70,34 @@ public class SpaWebConfig implements WebMvcConfigurer {
                         }
                         return location.createRelative("index.html");
                     }
+
+                    private Resource existing(Resource r) {
+                        return r.exists() && r.isReadable() ? r : null;
+                    }
                 });
+    }
+
+    private static final Map<String, String> ETAGS = new ConcurrentHashMap<>();
+
+    /** SHA-256 of the file, computed once per file (the jar never changes while the application runs). */
+    static String contentEtag(Resource resource) {
+        try {
+            String key = resource.getURL().toString();
+            return ETAGS.computeIfAbsent(key, k -> {
+                try (InputStream in = resource.getInputStream()) {
+                    MessageDigest md = MessageDigest.getInstance("SHA-256");
+                    byte[] buf = new byte[65536];
+                    for (int n = in.read(buf); n > 0; n = in.read(buf)) {
+                        md.update(buf, 0, n);
+                    }
+                    return HexFormat.of().formatHex(md.digest(), 0, 16);
+                } catch (IOException | NoSuchAlgorithmException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+        } catch (IOException | IllegalStateException e) {
+            return null;
+        }
     }
 
     /**
