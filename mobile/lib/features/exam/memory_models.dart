@@ -72,15 +72,15 @@ String? _blankToNull(String? s) => s == null || s.trim().isEmpty ? null : s;
 /* ---------- transfer analysis ---------- */
 
 class TransferThresholds {
-  const TransferThresholds({this.drop = 0.15, this.recognition = 0.10, this.studentHigh = 0.90, this.studentLow = 0.55, this.studentRecognition = 2});
+  const TransferThresholds({this.drop = 0.15, this.recognition = 0.10, this.studentHigh = 0.90, this.studentLow = 0.50, this.studentRecognition = 3});
   factory TransferThresholds.fromJson(Json? j) => j == null
       ? const TransferThresholds()
       : TransferThresholds(
           drop: j.number('drop', 0.15),
           recognition: j.number('recognition', 0.10),
           studentHigh: j.number('studentHigh', 0.90),
-          studentLow: j.number('studentLow', 0.55),
-          studentRecognition: j.integer('studentRecognition', 2),
+          studentLow: j.number('studentLow', 0.50),
+          studentRecognition: j.integer('studentRecognition', 3),
         );
   final double drop, recognition, studentHigh, studentLow;
   final int studentRecognition;

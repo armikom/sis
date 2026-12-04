@@ -205,7 +205,7 @@ whose questions are paired with questions of earlier exams (`exam_question.paire
 | `list_course_notes` | `student_no`?, `topic`?, `exam_id`? | Notes newest first; read before planning |
 | `add_course_note` | `body`, `topic`?, `student_no`?, `exam_id`? | Write; student must be on the roster, exam in the course |
 | `update_course_note` | `note_id`, `body`, `topic`?, `student_no`?, `exam_id`? | Replaces every field |
-| `transfer_analysis` | `exam_id` | `TransferDto`: per question drop vs. the pair on the same students (flag > 15 points), recognition option share (flag > 10%), per student flags (≥ 90% before and < 55% now, or 2+ recognition options), class band (≥ 85% / 70–85% / < 70%), candidate questions |
+| `transfer_analysis` | `exam_id` | `TransferDto`: per question drop vs. the pair on the same students (flag > 15 points), recognition option share (flag > 10%), per student flags (≥ 90% before and < 50% now, or 3+ recognition options), class band (≥ 85% / 70–85% / < 70%), candidate questions |
 | `set_question_pairs` | `exam_id`, `pairs[{question_id, paired_question_id?, recognition_choice?}]` | Only listed questions change; no `paired_question_id` clears the pair |
 
 ### Staff (I) — attendance (`McpAttendanceTools`)

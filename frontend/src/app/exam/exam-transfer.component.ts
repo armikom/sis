@@ -157,7 +157,7 @@ import {
           </div>
 
           <h3>Öğrenciler</h3>
-          <p class="text-sm text-secondary">İşaretli: önceki sınavda ≥ {{ pct(t.thresholds['studentHigh'] ?? 0.9) }} alıp bu sınavda &lt; {{ pct(t.thresholds['studentLow'] ?? 0.55) }} kalan ya da en az {{ t.thresholds['studentRecognition'] ?? 2 }} tanıma çeldiricisi seçen öğrenciler (üstte).</p>
+          <p class="text-sm text-secondary">İşaretli: önceki sınavda ≥ {{ pct(t.thresholds['studentHigh'] ?? 0.9) }} alıp bu sınavda &lt; {{ pct(t.thresholds['studentLow'] ?? 0.5) }} kalan ya da en az {{ t.thresholds['studentRecognition'] ?? 3 }} tanıma çeldiricisi seçen öğrenciler (üstte).</p>
           <div class="table-wrap">
             <table>
               <thead><tr><th>No</th><th>Ad Soyad</th><th class="num">Bu sınav</th><th class="num">Önceki</th><th class="num" title="Eşleşmiş sorularda, yüzde puan">Düşüş</th><th>Tanıma seçimleri</th></tr></thead>

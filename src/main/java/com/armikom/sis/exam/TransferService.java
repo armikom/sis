@@ -27,8 +27,8 @@ public class TransferService {
     /** Student flag: at least this on the earlier exams ... */
     public static final double STUDENT_HIGH = 0.90;
     /** ... and below this on this exam, or at least this many recognition options chosen. */
-    public static final double STUDENT_LOW = 0.55;
-    public static final int STUDENT_RECOGNITION = 2;
+    public static final double STUDENT_LOW = 0.50;
+    public static final int STUDENT_RECOGNITION = 3;
 
     public record PairRequest(Long questionId, Long pairedQuestionId, String recognitionChoice) {}
 

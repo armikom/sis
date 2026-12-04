@@ -111,7 +111,7 @@ public class McpLearningTools implements McpToolProvider {
                                 + "scenario): per question the success next to its pair on the same students and "
                                 + "the drop (flagged above 15 points), the share choosing the recognition option "
                                 + "(flagged above 10%), choice counts; per student this exam, the earlier exams, "
-                                + "recognition options chosen and a flag (≥90% before and <55% now, or 2+ "
+                                + "recognition options chosen and a flag (≥90% before and <50% now, or 3+ "
                                 + "recognition options); the class band TRANSFER ≥85%, PARTIAL 70-85%, RECOGNITION "
                                 + "<70%; and the earlier exams' questions to pair with.",
                         schema("exam_id!", integer("Exam id.")), c -> {
