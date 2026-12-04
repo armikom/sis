@@ -62,6 +62,14 @@ public class ExamQuestion {
     @Column(columnDefinition = "text")
     private String html;
 
+    /** Earlier exam question (same course, another exam) this one is the transfer version of, if any. */
+    @Column(name = "paired_question_id")
+    private Long pairedQuestionId;
+
+    /** Option label that repeats the paired question's answer (a recognition trap), if marked. */
+    @Column(name = "recognition_choice", length = 1)
+    private String recognitionChoice;
+
     protected ExamQuestion() {}
 
     public ExamQuestion(Exam exam) {
@@ -94,6 +102,10 @@ public class ExamQuestion {
     public void setGroupId(Long groupId) { this.groupId = groupId; }
     public String getSubLabel() { return subLabel; }
     public void setSubLabel(String subLabel) { this.subLabel = subLabel; }
+    public Long getPairedQuestionId() { return pairedQuestionId; }
+    public void setPairedQuestionId(Long pairedQuestionId) { this.pairedQuestionId = pairedQuestionId; }
+    public String getRecognitionChoice() { return recognitionChoice; }
+    public void setRecognitionChoice(String recognitionChoice) { this.recognitionChoice = recognitionChoice; }
     public String getHtml() { return html; }
     public void setHtml(String html) { this.html = html; }
 

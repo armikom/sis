@@ -12,6 +12,7 @@ import 'package:sis_mobile/features/exam/entry_draft.dart';
 import 'package:sis_mobile/features/exam/exam_api.dart';
 import 'package:sis_mobile/features/exam/routes.dart';
 import 'package:sis_mobile/ui/theme.dart';
+import 'package:sis_mobile/ui/widgets.dart' show SectionCard;
 
 /// In-memory server for the exam endpoints.
 class FakeHttp extends ExamHttp {
@@ -31,6 +32,48 @@ class FakeHttp extends ExamHttp {
   ];
   List<Map<String, dynamic>> drafts = [];
   bool failDrafts = false;
+  int _nextNote = 100;
+  List<Map<String, dynamic>> notes = [
+    {'id': 2, 'courseId': 3, 'topic': 'Konu B', 'studentNo': null, 'fullName': null, 'examId': 7, 'examTitle': 'Örnek Vize', 'body': 'Konu B tekrar edilecek',
+      'authorName': 'Hoca Example', 'createdAt': '2026-03-16T09:00:00Z', 'updatedAt': '2026-03-16T09:00:00Z'},
+    {'id': 1, 'courseId': 3, 'topic': null, 'studentNo': '1001', 'fullName': 'Ada Example', 'examId': null, 'examTitle': null, 'body': 'Ada ofis saatine geldi',
+      'authorName': 'Hoca Example', 'createdAt': '2026-03-15T09:00:00Z', 'updatedAt': '2026-03-15T09:00:00Z'},
+  ];
+
+  /// Question 11 of exam 7 is paired with question 61 of an earlier quiz; 'A' repeats the earlier answer.
+  static final transfer = <String, dynamic>{
+    'examId': 7, 'title': 'Örnek Vize', 'participants': 2, 'pairedQuestions': 1, 'average': 0.58, 'earlierAverage': 0.91, 'band': 'RECOGNITION',
+    'recognitionPicks': 1, 'recognitionOpportunities': 2, 'recognitionShare': 0.5, 'studentsWithRecognition': 1,
+    'questions': [
+      {'questionId': 11, 'position': 1, 'label': '1', 'topic': 'Konu A', 'correctChoice': 'B', 'pairedQuestionId': 61, 'pairedExamId': 6, 'pairedExamTitle': 'Quiz Example',
+        'pairedLabel': '2', 'pairedCorrectChoice': 'A', 'recognitionChoice': 'A', 'answered': 2, 'rate': 0.5, 'sameStudents': 2, 'rateSameStudents': 0.5,
+        'pairedRate': 1.0, 'pairedRateAll': 1.0, 'drop': 0.5, 'dropFlag': true, 'recognitionCount': 1, 'recognitionShare': 0.5, 'recognitionFlag': true,
+        'choiceCounts': {'A': 1, 'B': 1, '': 0}},
+      for (final (id, pos, label) in const [(12, 2, '2'), (13, 3, '3a'), (14, 4, '3b'), (15, 5, '4'), (16, 6, '5')])
+        {'questionId': id, 'position': pos, 'label': label, 'pairedQuestionId': null, 'recognitionChoice': null, 'answered': 2, 'sameStudents': 0, 'dropFlag': false, 'recognitionFlag': false},
+    ],
+    'students': [
+      {'studentNo': '1002', 'fullName': 'Işık Sample', 'percent': 0.4, 'earlierPercent': 0.95, 'thisRate': 0.0, 'pairedRate': 1.0, 'drop': 1.0, 'recognitionChoices': ['1-A'], 'flagged': true},
+      {'studentNo': '1001', 'fullName': 'Ada Example', 'percent': 0.8, 'earlierPercent': 0.99, 'thisRate': 1.0, 'pairedRate': 1.0, 'drop': 0.0, 'recognitionChoices': [], 'flagged': false},
+    ],
+    'candidates': [
+      {'examId': 6, 'title': 'Quiz Example', 'examDate': '2026-02-20', 'questions': [
+        {'id': 60, 'label': '1', 'topic': 'Konu B', 'correctChoice': 'C', 'text': 'Önceki birinci soru'},
+        {'id': 61, 'label': '2', 'topic': 'Konu A', 'correctChoice': 'A', 'text': 'Önceki ikinci soru'},
+      ]},
+    ],
+    'thresholds': {'drop': 0.15, 'recognition': 0.10, 'studentHigh': 0.90, 'studentLow': 0.55, 'studentRecognition': 2},
+  };
+
+  Map<String, dynamic> _note(int id, Map sent, [String createdAt = '2026-03-17T09:00:00Z']) {
+    final no = sent['studentNo'] as String?;
+    final examId = sent['examId'] as int?;
+    return {
+      'id': id, 'courseId': 3, 'topic': sent['topic'], 'studentNo': no, 'fullName': no == null ? null : (roster.firstWhere((r) => r['studentNo'] == no)['fullName']),
+      'examId': examId, 'examTitle': examId == null ? null : (examId == 7 ? 'Örnek Vize' : 'Quiz Example'), 'body': sent['body'], 'authorName': 'Hoca Example',
+      'createdAt': createdAt, 'updatedAt': '2026-03-17T09:00:00Z',
+    };
+  }
 
   static final exam = <String, dynamic>{
     'id': 7, 'courseId': 3, 'courseCode': 'TST101', 'courseName': 'Sample Course', 'title': 'Örnek Vize', 'examDate': '2026-03-14',
@@ -106,6 +149,8 @@ class FakeHttp extends ExamHttp {
     if (path == '/api/courses/3/roster') return _copy(roster);
     if (path == '/api/courses/3') return {'id': 3, 'code': 'TST101', 'name': 'Sample Course'};
     if (path == '/api/courses/3/learning') return _copy(learning);
+    if (path == '/api/courses/3/notes') return _copy(notes);
+    if (path == '/api/exams/7/transfer') return _copy(transfer);
     if (path.startsWith('/api/courses/3/learning/students/')) return _copy(studentLearning);
     if (path == '/api/pool/courses/3/topics') {
       return [
@@ -130,6 +175,22 @@ class FakeHttp extends ExamHttp {
       return {'studentNo': path.split('/').last, 'updatedAt': 'd${calls.length}'};
     }
     if (path == '/api/exams/7') return _copy(exam);
+    if (path.startsWith('/api/notes/')) {
+      final id = int.parse(path.split('/').last);
+      final old = notes.firstWhere((n) => n['id'] == id);
+      final n = _note(id, sent as Map, old['createdAt'] as String);
+      notes = [for (final x in notes) x['id'] == id ? n : x];
+      return _copy(n);
+    }
+    if (path == '/api/exams/7/pairs') {
+      final t = _copy(transfer) as Map<String, dynamic>;
+      for (final p in (sent as Map)['pairs'] as List) {
+        final q = (t['questions'] as List).firstWhere((q) => q['questionId'] == p['questionId']) as Map;
+        q['pairedQuestionId'] = p['pairedQuestionId'];
+        q['recognitionChoice'] = p['recognitionChoice'];
+      }
+      return t;
+    }
     throw ApiException(404, 'NOT_FOUND', 'Bulunamadı.');
   }
 
@@ -137,6 +198,11 @@ class FakeHttp extends ExamHttp {
   Future<dynamic> post(String path, [Object? body]) async {
     calls.add(('POST', path, _copy(body)));
     if (path == '/api/courses/3/exams') return _copy({...exam, 'id': 8});
+    if (path == '/api/courses/3/notes') {
+      final n = _note(_nextNote++, _copy(body) as Map);
+      notes = [n, ...notes];
+      return _copy(n);
+    }
     return null;
   }
 
@@ -448,6 +514,114 @@ void main() {
     expect(find.text('Sınav geçmişi'), findsNothing);
     _ok(tester);
   });
+
+  testWidgets('course learning: staff notes are listed, added, edited and deleted', (tester) async {
+    await _pump(tester, '/t/courses/3/learning', laptop);
+    expect(find.text('HOCA NOTLARI'), findsOneWidget);
+    expect(find.text('Konu B tekrar edilecek'), findsOneWidget);
+    expect(find.text('Ada ofis saatine geldi'), findsOneWidget);
+    expect(find.text('1001 · Ada Example'), findsOneWidget);
+    expect(find.textContaining('Hoca Example'), findsNWidgets(2));
+
+    await tester.tap(find.text('Not ekle'));
+    await tester.pumpAndSettle();
+    expect(find.text('Yeni not'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('note-body')), 'Yeni gözlem');
+    await tester.tap(find.byKey(const ValueKey('note-topic-')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Konu A').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kaydet'));
+    await tester.pumpAndSettle();
+    expect(http.of('POST', '/api/courses/3/notes').single.$3, {'body': 'Yeni gözlem', 'topic': 'Konu A', 'studentNo': null, 'examId': null});
+    expect(find.text('Yeni gözlem'), findsOneWidget);
+    _ok(tester);
+
+    await tester.tap(find.byTooltip('Notu düzenle').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Notu düzenle'), findsWidgets);
+    await tester.enterText(find.byKey(const ValueKey('note-body')), 'Düzeltilmiş gözlem');
+    await tester.tap(find.text('Kaydet'));
+    await tester.pumpAndSettle();
+    expect(http.of('PUT', '/api/notes/100').single.$3, {'body': 'Düzeltilmiş gözlem', 'topic': 'Konu A', 'studentNo': null, 'examId': null});
+    expect(find.text('Düzeltilmiş gözlem'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Notu sil').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Sil'));
+    await tester.pumpAndSettle();
+    expect(http.of('DELETE', '/api/notes/100'), hasLength(1));
+    expect(find.text('Düzeltilmiş gözlem'), findsNothing);
+    _ok(tester);
+  });
+
+  testWidgets('course learning: a student shows their notes and a new note is tied to them', (tester) async {
+    await _pump(tester, '/t/courses/3/learning?student=1001', phone);
+    final detail = find.ancestor(of: find.text('Sınav geçmişi'), matching: find.byType(SectionCard));
+    expect(find.descendant(of: detail, matching: find.text('Ada ofis saatine geldi')), findsOneWidget);
+    expect(find.descendant(of: detail, matching: find.text('Konu B tekrar edilecek')), findsNothing);
+    final add = find.descendant(of: detail, matching: find.text('Not ekle'));
+    await tester.ensureVisible(add);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('note-body')), 'Takviye önerildi');
+    await tester.tap(find.text('Kaydet'));
+    await tester.pumpAndSettle();
+    expect((http.of('POST', '/api/courses/3/notes').single.$3 as Map)['studentNo'], '1001');
+    expect(find.descendant(of: detail, matching: find.text('Takviye önerildi')), findsOneWidget);
+    _ok(tester);
+  });
+
+  for (final (name, size) in const [('phone', phone), ('laptop', laptop)]) {
+    testWidgets('exam detail: transfer analysis, pair editor and note ($name)', (tester) async {
+      await _pump(tester, '/t/exams/7', size);
+      await tester.tap(find.text('Transfer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Transfer analizi'), findsOneWidget);
+      expect(find.textContaining('Önceki sınav çoğunlukla soruları tanımayı ölçmüş'), findsOneWidget);
+      expect(find.text('%58'), findsOneWidget);
+      expect(find.text('%91'), findsOneWidget);
+      expect(find.text('Işık Sample'), findsOneWidget);
+      expect(find.text('1-A'), findsOneWidget);
+      expect(find.text('A · %50 (1)'), findsOneWidget);
+      _ok(tester);
+
+      // Pair question 2 with the quiz's question 1 and mark D as the recognition option.
+      final pair = find.byKey(const ValueKey('pair-12-null'));
+      await tester.ensureVisible(pair);
+      await tester.tap(pair);
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('Soru 1 (C)').last);
+      await tester.pumpAndSettle();
+      final rec = find.byKey(const ValueKey('rec-12-60-'));
+      await tester.ensureVisible(rec);
+      await tester.tap(rec);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('D').last);
+      await tester.pumpAndSettle();
+      expect(find.text('1 soruda kaydedilmemiş değişiklik'), findsOneWidget);
+      await tester.ensureVisible(find.text('Eşleri kaydet'));
+      await tester.tap(find.text('Eşleri kaydet'));
+      await tester.pumpAndSettle();
+      expect(http.of('PUT', '/api/exams/7/pairs').single.$3, {
+        'pairs': [{'questionId': 12, 'pairedQuestionId': 60, 'recognitionChoice': 'D'}],
+      });
+      expect(find.text('1 soruda kaydedilmemiş değişiklik'), findsNothing);
+      _ok(tester);
+
+      final note = find.text('Ders hafızasına not ekle');
+      await tester.ensureVisible(note);
+      await tester.tap(note);
+      await tester.pumpAndSettle();
+      expect(find.text('Transfer: Örnek Vize ort. %58 (önceki %91), bant RECOGNITION; düşüş > 15: 1; tanıma çeldiricisi oranı %50'), findsOneWidget);
+      await tester.tap(find.text('Kaydet'));
+      await tester.pumpAndSettle();
+      final sent = http.of('POST', '/api/courses/3/notes').single.$3 as Map;
+      expect(sent['examId'], 7);
+      expect(sent['body'], startsWith('Transfer: Örnek Vize'));
+      _ok(tester);
+    });
+  }
 
   testWidgets('answer entry keeps drafts on the device when the server copy fails', (tester) async {
     await _pump(tester, '/t/exams/7/entry?student=1002', laptop);

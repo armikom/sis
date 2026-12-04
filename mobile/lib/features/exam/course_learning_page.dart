@@ -3,13 +3,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/json.dart';
 import '../../ui/widgets.dart';
+import 'course_notes.dart';
 import 'detail_logic.dart';
 import 'exam_api.dart';
 import 'exam_widgets.dart';
+import 'memory_logic.dart';
 import 'models.dart' show Json;
 
 /// Learning state of a course from its exams (docs/11-EXAMS.md §4.4): exams, success per topic with the weak
 /// students of each, students with their weak topics and one student's history. `?student=` opens a student.
+/// The staff notes of the course ("Hoca notları", course memory) are listed here too, and per student in the detail.
 class CourseLearningPage extends StatefulWidget {
   const CourseLearningPage({super.key, required this.courseId, this.student});
   final int courseId;
@@ -31,6 +34,9 @@ class _CourseLearningPageState extends State<CourseLearningPage> {
   String? _detailError;
   int _detailSeq = 0;
   final _detailKey = GlobalKey();
+
+  List<CourseNote>? _notes;
+  String? _notesError;
 
   int get id => widget.courseId;
 
@@ -59,7 +65,88 @@ class _CourseLearningPageState extends State<CourseLearningPage> {
     } catch (e) {
       if (mounted) setState(() => _error = errorText(e));
     }
+    await _loadNotes();
   }
+
+  Future<void> _loadNotes() async {
+    try {
+      final notes = await fetchCourseNotes(id);
+      if (mounted) {
+        setState(() {
+          _notes = notes;
+          _notesError = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _notesError = errorText(e));
+    }
+  }
+
+  NoteOptions _noteOptions() {
+    final d = _data;
+    return NoteOptions(
+      topics: learningTopicLabels(d),
+      students: [for (final s in d?.list('students') ?? const <Json>[]) (s.str('studentNo'), s.str('fullName'))],
+      exams: [for (final e in d?.list('exams') ?? const <Json>[]) (e.integer('id'), e.str('title'))],
+    );
+  }
+
+  Future<void> _addNote({String? studentNo}) async {
+    final saved = await showNoteForm(context, courseId: id, initial: NoteRequest(body: '', studentNo: studentNo), options: _noteOptions());
+    if (saved == null || !mounted) return;
+    setState(() => _notes = sortNotes([saved, ...?_notes]));
+    showToast(context, 'Not eklendi.');
+  }
+
+  Future<void> _editNote(CourseNote n) async {
+    final saved = await showNoteForm(context, courseId: id, note: n, options: _noteOptions());
+    if (saved == null || !mounted) return;
+    setState(() => _notes = [for (final x in _notes ?? const <CourseNote>[]) x.id == saved.id ? saved : x]);
+    showToast(context, 'Not kaydedildi.');
+  }
+
+  Future<void> _deleteNote(CourseNote n) async {
+    if (await confirmDeleteNote(context, n) && mounted) setState(() => _notes = [for (final x in _notes ?? const <CourseNote>[]) if (x.id != n.id) x]);
+  }
+
+  void _openNoteStudent(String no) {
+    if (_student != no) _select(no);
+    _scrollToDetail();
+  }
+
+  /// The notes list with its loading / error state; [studentNo] narrows it to one student.
+  Widget _notesBody({String? studentNo}) {
+    final notes = _notes;
+    if (notes == null) {
+      return _notesError != null
+          ? Notice('Notlar yüklenemedi: $_notesError', tone: Tone.danger, action: TextButton(onPressed: _loadNotes, child: const Text('Tekrar dene')))
+          : const Padding(padding: EdgeInsets.all(8), child: LinearProgressIndicator());
+    }
+    return NotesList(
+      key: ValueKey('notes-${studentNo ?? 'all'}'),
+      notes: notesOf(notes, studentNo),
+      showStudent: studentNo == null,
+      emptyText: studentNo == null ? 'Henüz not yok. Derste fark ettiklerinizi (zorlanılan konular, öğrenci durumu, sınav yorumları) buraya yazın.' : 'Bu öğrenci için not yok.',
+      onEdit: _editNote,
+      onDelete: _deleteNote,
+      onStudent: _openNoteStudent,
+      onExam: (examId) => context.push('/t/exams/$examId'),
+    );
+  }
+
+  Widget _notesSection() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            const Expanded(child: Eyebrow('Hoca notları')),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: OutlinedButton.icon(onPressed: _data == null ? null : () => _addNote(), icon: const Icon(Icons.add, size: 18), label: const Text('Not ekle')),
+            ),
+          ]),
+        ),
+        _notesBody(),
+      ]);
 
   void _applyStudent(String? raw) {
     final no = (raw ?? '').trim().isEmpty ? null : raw!.trim();
@@ -138,6 +225,7 @@ class _CourseLearningPageState extends State<CourseLearningPage> {
             action: FilledButton(onPressed: () => context.push(Uri(path: '/t/exams/new', queryParameters: {'courseId': '$id'}).toString()), child: const Text('Yeni sınav')),
           ),
         ),
+        _notesSection(),
       ]);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -163,6 +251,7 @@ class _CourseLearningPageState extends State<CourseLearningPage> {
             ),
           ),
       ]),
+      _notesSection(),
       if (topics.isEmpty && allStudents.isEmpty)
         const Padding(
           padding: EdgeInsets.only(top: 14),
@@ -379,6 +468,13 @@ class _CourseLearningPageState extends State<CourseLearningPage> {
                       ),
                     ]),
                   ),
+              const Divider(height: 28),
+              Row(children: [
+                Expanded(child: Text('Hoca notları', style: context.text.titleSmall)),
+                TextButton.icon(onPressed: () => _addNote(studentNo: _student), icon: const Icon(Icons.add, size: 18), label: const Text('Not ekle')),
+              ]),
+              const SizedBox(height: 4),
+              _notesBody(studentNo: _student),
             ]),
     );
   }

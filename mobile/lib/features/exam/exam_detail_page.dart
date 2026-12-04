@@ -6,14 +6,18 @@ import '../../core/json.dart';
 import '../../ui/html.dart';
 import '../../ui/topics.dart';
 import '../../ui/widgets.dart';
+import 'course_notes.dart';
 import 'detail_logic.dart';
 import 'exam_api.dart';
 import 'exam_export_sheet.dart';
 import 'exam_widgets.dart';
+import 'memory_logic.dart';
 import 'models.dart';
+import 'transfer_tab.dart';
 
 /// Exam of a course for its staff: results per student, analysis per question / topic / student, the questions,
-/// publishing, the "results are out" mail and the grade export (docs/11-EXAMS.md §4.1, §4.4).
+/// publishing, the "results are out" mail, the grade export (docs/11-EXAMS.md §4.1, §4.4) and the transfer analysis
+/// against question pairs on earlier exams.
 class ExamDetailPage extends StatefulWidget {
   const ExamDetailPage({super.key, required this.examId});
   final int examId;
@@ -21,7 +25,7 @@ class ExamDetailPage extends StatefulWidget {
   State<ExamDetailPage> createState() => _ExamDetailPageState();
 }
 
-enum _Tab { results, analysis, questions }
+enum _Tab { results, analysis, questions, transfer }
 
 class _ExamDetailPageState extends State<ExamDetailPage> {
   Exam? _exam;
@@ -30,6 +34,8 @@ class _ExamDetailPageState extends State<ExamDetailPage> {
   Json? _analysis;
   String? _error;
   String? _analysisError;
+  TransferData? _transfer;
+  String? _transferError;
   _Tab _tab = _Tab.results;
   bool _publishing = false;
   String _query = '';
@@ -61,6 +67,41 @@ class _ExamDetailPageState extends State<ExamDetailPage> {
       if (mounted) setState(() => _error = errorText(e));
     }
     await _loadAnalysis();
+    if (_transfer != null || _tab == _Tab.transfer) await _loadTransfer();
+  }
+
+  Future<void> _loadTransfer() async {
+    try {
+      final t = await fetchTransfer(id);
+      if (mounted) {
+        setState(() {
+          _transfer = t;
+          _transferError = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _transferError = errorText(e));
+    }
+  }
+
+  void _selectTab(_Tab tab) {
+    setState(() => _tab = tab);
+    if (tab == _Tab.transfer && _transfer == null) _loadTransfer();
+  }
+
+  /// The note form of the course memory, pre-filled with the transfer summary and tied to this exam.
+  Future<void> _addTransferNote(Exam e, TransferData t) async {
+    final saved = await showNoteForm(
+      context,
+      courseId: e.courseId,
+      initial: NoteRequest(body: transferNoteText(t), examId: e.id),
+      options: NoteOptions(
+        topics: distinctLabels(e.questions.map((q) => q.topic)),
+        students: [for (final r in _roster) (r.studentNo, r.fullName)],
+        exams: [(e.id, e.title), for (final c in t.candidates) (c.examId, c.title)],
+      ),
+    );
+    if (saved != null && mounted) showToast(context, 'Not ders hafızasına eklendi.');
   }
 
   Future<void> _loadAnalysis() async {
@@ -167,15 +208,25 @@ class _ExamDetailPageState extends State<ExamDetailPage> {
               const SizedBox(height: 16),
               Align(
                 alignment: Alignment.centerLeft,
+                // Four segments: on a phone without icons so that they fit the width.
                 child: SegmentedButton<_Tab>(
                   showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(value: _Tab.results, label: Text('Sonuçlar'), icon: Icon(Icons.fact_check_outlined, size: 18)),
-                    ButtonSegment(value: _Tab.analysis, label: Text('Analiz'), icon: Icon(Icons.insights_outlined, size: 18)),
-                    ButtonSegment(value: _Tab.questions, label: Text('Sorular'), icon: Icon(Icons.quiz_outlined, size: 18)),
+                  segments: [
+                    for (final (tab, label, icon) in const [
+                      (_Tab.results, 'Sonuçlar', Icons.fact_check_outlined),
+                      (_Tab.analysis, 'Analiz', Icons.insights_outlined),
+                      (_Tab.questions, 'Sorular', Icons.quiz_outlined),
+                      (_Tab.transfer, 'Transfer', Icons.compare_arrows),
+                    ])
+                      ButtonSegment(
+                        value: tab,
+                        label: Text(label),
+                        icon: context.isCompact ? null : Icon(icon, size: 18),
+                        tooltip: tab == _Tab.transfer ? 'Transfer analizi: önceki sınavlardaki eş sorularla karşılaştırma' : null,
+                      ),
                   ],
                   selected: {_tab},
-                  onSelectionChanged: (s) => setState(() => _tab = s.first),
+                  onSelectionChanged: (s) => _selectTab(s.first),
                 ),
               ),
               const SizedBox(height: 16),
@@ -183,6 +234,7 @@ class _ExamDetailPageState extends State<ExamDetailPage> {
                 _Tab.results => _resultsTab(e),
                 _Tab.analysis => _analysisTab(e),
                 _Tab.questions => _questionsTab(e),
+                _Tab.transfer => _transferTab(e),
               },
             ]),
     );
@@ -356,6 +408,32 @@ class _ExamDetailPageState extends State<ExamDetailPage> {
           QuestionContent(html: g.html, text: g.text),
         ]),
       );
+
+  /* ---------- transfer ---------- */
+
+  Widget _transferTab(Exam e) {
+    final t = _transfer;
+    if (t == null) {
+      return _transferError != null
+          ? ErrorView(
+              message: _transferError!,
+              onRetry: () {
+                setState(() => _transferError = null);
+                _loadTransfer();
+              })
+          : const LoadingView();
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('Transfer analizi', style: context.text.titleMedium),
+      const SizedBox(height: 4),
+      TransferTab(
+        exam: e,
+        data: t,
+        onData: (next) => setState(() => _transfer = next),
+        onAddNote: (data) => _addTransferNote(e, data),
+      ),
+    ]);
+  }
 
   /* ---------- analysis ---------- */
 

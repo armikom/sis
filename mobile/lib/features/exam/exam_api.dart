@@ -3,6 +3,7 @@ library;
 
 import '../../core/api.dart';
 import '../../core/json.dart';
+import 'memory_models.dart';
 import 'models.dart';
 
 /// How the exam screens reach the server: the app's JSON client. Widget tests put a fake in [examHttp].
@@ -67,3 +68,27 @@ Future<Json> fetchStudentLearning(int courseId, String studentNo) => _map('/api/
 
 /// Chapter topics of the course (pool endpoint, snake_case); callers treat a failure as "no topics".
 Future<List<dynamic>> fetchCourseTopics(int courseId) => _list('/api/pool/courses/$courseId/topics');
+
+/* ---------- course memory: staff notes and the transfer analysis ---------- */
+
+/// Notes of a course, newest first; the filters are optional (topic matches exactly).
+Future<List<CourseNote>> fetchCourseNotes(int courseId, {String? studentNo, String? topic, int? examId}) async {
+  final q = <String, String>{'studentNo': ?studentNo, 'topic': ?topic, if (examId != null) 'examId': '$examId'};
+  final path = Uri(path: '/api/courses/$courseId/notes', queryParameters: q.isEmpty ? null : q).toString();
+  return [for (final n in asJsonList(await _list(path))) CourseNote.fromJson(n)];
+}
+
+Future<CourseNote> createCourseNote(int courseId, NoteRequest request) async =>
+    CourseNote.fromJson(Map<String, dynamic>.from(await examHttp.post('/api/courses/$courseId/notes', request.toJson()) as Map));
+
+/// Replaces every field of the note (an omitted topic/student/exam unties it).
+Future<CourseNote> updateCourseNote(int noteId, NoteRequest request) async =>
+    CourseNote.fromJson(Map<String, dynamic>.from(await examHttp.put('/api/notes/$noteId', request.toJson()) as Map));
+
+Future<void> deleteCourseNote(int noteId) => examHttp.delete('/api/notes/$noteId');
+
+Future<TransferData> fetchTransfer(int examId) async => TransferData.fromJson(await _map('/api/exams/$examId/transfer'));
+
+/// Only the listed questions change; a null pair clears the pair and its recognition option.
+Future<TransferData> saveExamPairs(int examId, List<PairEdit> pairs) async =>
+    TransferData.fromJson(Map<String, dynamic>.from(await examHttp.put('/api/exams/$examId/pairs', {'pairs': [for (final p in pairs) p.toJson()]}) as Map));

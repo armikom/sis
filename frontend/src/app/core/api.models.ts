@@ -251,3 +251,43 @@ export interface StudentLearningDto {
   courseId: number; studentNo: string; fullName: string;
   exams: StudentExamDto[]; topics: StudentTopicDto[]; missedQuestions: MissedQuestionDto[];
 }
+
+/** Course memory: a staff note about the class, a topic, a student and/or an exam (all optional). */
+export interface CourseNoteDto {
+  id: number; courseId: number; topic: string | null; studentNo: string | null; fullName: string | null;
+  examId: number | null; examTitle: string | null; body: string; authorName: string | null;
+  createdAt: string; updatedAt: string;
+}
+/** Create or replace (PUT replaces all fields): blank topic / studentNo, null examId = not tied. */
+export interface CourseNoteRequest { body: string; topic: string | null; studentNo: string | null; examId: number | null; }
+
+/** Transfer analysis: this exam's questions paired with isomorphic questions of other exams of the course. */
+export interface PairRequest { questionId: number; pairedQuestionId: number | null; recognitionChoice: string | null; }
+export interface PairsRequest { pairs: PairRequest[]; }
+export interface CandidateQuestionDto { id: number; label: string; topic: string | null; correctChoice: string | null; text: string | null; }
+export interface CandidateExamDto { examId: number; title: string; examDate: string | null; questions: CandidateQuestionDto[]; }
+export type TransferBand = 'TRANSFER' | 'PARTIAL' | 'RECOGNITION';
+/** Rates 0-1. pairedRate / rateSameStudents: students who answered both; drop = pairedRate − rateSameStudents. */
+export interface TransferQuestionDto {
+  questionId: number; position: number; label: string; topic: string | null; correctChoice: string | null;
+  pairedQuestionId: number | null; pairedExamId: number | null; pairedExamTitle: string | null;
+  pairedLabel: string | null; pairedCorrectChoice: string | null; recognitionChoice: string | null;
+  answered: number; rate: number | null; sameStudents: number; rateSameStudents: number | null;
+  pairedRate: number | null; pairedRateAll: number | null; drop: number | null; dropFlag: boolean;
+  recognitionCount: number | null; recognitionShare: number | null; recognitionFlag: boolean;
+  /** Key "" counts blanks. */
+  choiceCounts: Record<string, number> | null;
+}
+/** recognitionChoices: "4-C" = printed question label and the recognition option chosen. */
+export interface TransferStudentDto {
+  studentNo: string; fullName: string; percent: number | null; earlierPercent: number | null;
+  thisRate: number | null; pairedRate: number | null; drop: number | null; recognitionChoices: string[]; flagged: boolean;
+}
+export interface TransferDto {
+  examId: number; title: string; participants: number; pairedQuestions: number;
+  average: number | null; earlierAverage: number | null; band: TransferBand | null;
+  recognitionPicks: number | null; recognitionOpportunities: number | null; recognitionShare: number | null;
+  studentsWithRecognition: number;
+  questions: TransferQuestionDto[]; students: TransferStudentDto[]; candidates: CandidateExamDto[];
+  thresholds: Record<string, number>;
+}

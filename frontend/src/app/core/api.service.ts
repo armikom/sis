@@ -100,6 +100,18 @@ export class ApiService {
   notifyExam(examId: number | string, r: M.ExamNotifyRequest) { return firstValueFrom(this.http.post<M.ExamNotifyResult>(`/api/exams/${examId}/notify`, r)); }
   getCourseLearning(courseId: number | string) { return firstValueFrom(this.http.get<M.CourseLearningDto>(`/api/courses/${courseId}/learning`)); }
   getStudentLearning(courseId: number | string, studentNo: string) { return firstValueFrom(this.http.get<M.StudentLearningDto>(`/api/courses/${courseId}/learning/students/${encodeURIComponent(studentNo)}`)); }
+  getCourseNotes(courseId: number | string, filter: { studentNo?: string; topic?: string; examId?: number } = {}) {
+    let params = new HttpParams();
+    if (filter.studentNo) params = params.set('studentNo', filter.studentNo);
+    if (filter.topic) params = params.set('topic', filter.topic);
+    if (filter.examId != null) params = params.set('examId', filter.examId);
+    return firstValueFrom(this.http.get<M.CourseNoteDto[]>(`/api/courses/${courseId}/notes`, { params }));
+  }
+  createCourseNote(courseId: number | string, n: M.CourseNoteRequest) { return firstValueFrom(this.http.post<M.CourseNoteDto>(`/api/courses/${courseId}/notes`, n)); }
+  updateCourseNote(id: number, n: M.CourseNoteRequest) { return firstValueFrom(this.http.put<M.CourseNoteDto>(`/api/notes/${id}`, n)); }
+  deleteCourseNote(id: number) { return firstValueFrom(this.http.delete<void>(`/api/notes/${id}`)); }
+  getExamTransfer(examId: number | string) { return firstValueFrom(this.http.get<M.TransferDto>(`/api/exams/${examId}/transfer`)); }
+  saveExamPairs(examId: number | string, r: M.PairsRequest) { return firstValueFrom(this.http.put<M.TransferDto>(`/api/exams/${examId}/pairs`, r)); }
 
   /* Public */
   getPublicSession(code: string) { return firstValueFrom(this.http.get<M.PublicSessionDto>(`/api/public/sessions/${encodeURIComponent(code)}`)); }

@@ -5,10 +5,11 @@ import { errorMessage } from '../shared/errors';
 import type { CourseDto, CourseLearningDto, StudentLearningDto } from '../core/api.models';
 import { barWidth, filterStudents, formatExamDate, formatNumber, formatPercent, rateLevel, studentNumbersText } from './course-learning.logic';
 import { sortByRateAsc } from './exam-detail.logic';
+import { CourseNotesComponent } from './course-notes.component';
 
 @Component({
   selector: 'app-course-learning',
-  imports: [RouterLink],
+  imports: [RouterLink, CourseNotesComponent],
   template: `
     <div class="container-wide">
       <nav class="breadcrumb" aria-label="Konum">
@@ -126,6 +127,10 @@ import { sortByRateAsc } from './exam-detail.logic';
               </div>
               @if (detailError()) { <p class="form-error" role="alert">{{ detailError() }}</p> }
               @if (detail(); as s) {
+                <h3>Notlar</h3>
+                <app-course-notes [courseId]="id()" [studentNo]="student()" [topics]="noteTopics()" [students]="noteStudentList()"
+                  [exams]="noteExams()" [reloadKey]="notesVersion()" (changed)="notesVersion.set(notesVersion() + 1)" />
+
                 <h3>Sınav geçmişi</h3>
                 @if (s.exams.length === 0) { <p class="text-secondary text-sm">Bu öğrenci için sonuç yok.</p> }
                 @else {
@@ -199,6 +204,11 @@ import { sortByRateAsc } from './exam-detail.logic';
             </section>
           }
         }
+
+        <h2 id="course-notes">Ders hafızası</h2>
+        <p class="text-sm text-secondary">Ders ekibinin notları: konu, öğrenci veya sınavla ilişkilendirilebilir; en yeni not en üstte.</p>
+        <app-course-notes [courseId]="id()" [topics]="noteTopics()" [students]="noteStudentList()" [exams]="noteExams()"
+          [reloadKey]="notesVersion()" (changed)="notesVersion.set(notesVersion() + 1)" />
       } @else if (!error()) {
         <p class="text-secondary">Yükleniyor…</p>
       }
@@ -255,6 +265,12 @@ export class CourseLearningComponent implements OnInit {
 
   readonly topics = computed(() => sortByRateAsc(this.data()?.topics ?? [], t => t.successRate));
   readonly students = computed(() => filterStudents(this.data()?.students ?? [], this.query()));
+  /** Inputs of the course notes: topic labels, roster-ish student list and exams of the learning data. */
+  readonly noteTopics = computed(() => (this.data()?.topics ?? []).map(t => t.topic));
+  readonly noteStudentList = computed(() => (this.data()?.students ?? []).map(s => ({ studentNo: s.studentNo, fullName: s.fullName })));
+  readonly noteExams = computed(() => (this.data()?.exams ?? []).map(e => ({ id: e.id, title: e.title })));
+  /** Bumped when a note changes so the course list and the student list stay in step. */
+  readonly notesVersion = signal(0);
   readonly studentTopics = computed(() => sortByRateAsc(this.detail()?.topics ?? [], t => t.successRate));
 
   readonly fmt = formatNumber;

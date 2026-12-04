@@ -33,6 +33,7 @@ work: Claude Code, Claude Desktop (through `mcp-remote`), VS Code, Cursor, Codex
 | `McpTeacherTools` | Staff tools of the pool: participation, review, flags, roster, chapters and topics, pool exams |
 | `McpExamTools` | Staff tools for exams and results (`ExamService`, `ExamAnalysisService`) |
 | `McpAttendanceTools` | Staff tools for attendance sessions and records (`SessionService`, `AttendanceService`) |
+| `McpLearningTools` | Staff tools for the course memory: learning reports, course notes, transfer analysis (`ExamAnalysisService`, `CourseNoteService`, `TransferService`) |
 | `McpPrompts` | Ready-made prompts |
 | `McpTokenService` / `McpTokenController` | Tokens; `/api/mcp-token` (GET info, POST create/replace, DELETE) |
 
@@ -190,6 +191,22 @@ Notes:
   (`questions[2].groupRef`, `answers[0].answer`, …); a student number that is not on the roster gets an English
   message pointing to `course_roster` / `add_student`.
 - Not available by MCP on purpose: deleting an exam, mailing results (`notify`), drafts, CSV export.
+
+### Staff (I) — course memory (`McpLearningTools`)
+
+Learning reports across exams, the staff's course notes (`course_note`, `V6`) and the transfer analysis of an exam
+whose questions are paired with questions of earlier exams (`exam_question.paired_question_id`,
+`recognition_choice`). Notes are staff only; students never see them. Deleting a note is left to the site.
+
+| Tool | Arguments | Notes |
+|---|---|---|
+| `course_learning` | — | `CourseLearningDto`: per topic label success and weak students, per student percent and weak topics (point-weighted) |
+| `student_learning` | `student_no` | `StudentLearningDto`: exams, topics, missed questions |
+| `list_course_notes` | `student_no`?, `topic`?, `exam_id`? | Notes newest first; read before planning |
+| `add_course_note` | `body`, `topic`?, `student_no`?, `exam_id`? | Write; student must be on the roster, exam in the course |
+| `update_course_note` | `note_id`, `body`, `topic`?, `student_no`?, `exam_id`? | Replaces every field |
+| `transfer_analysis` | `exam_id` | `TransferDto`: per question drop vs. the pair on the same students (flag > 15 points), recognition option share (flag > 10%), per student flags (≥ 90% before and < 55% now, or 2+ recognition options), class band (≥ 85% / 70–85% / < 70%), candidate questions |
+| `set_question_pairs` | `exam_id`, `pairs[{question_id, paired_question_id?, recognition_choice?}]` | Only listed questions change; no `paired_question_id` clears the pair |
 
 ### Staff (I) — attendance (`McpAttendanceTools`)
 

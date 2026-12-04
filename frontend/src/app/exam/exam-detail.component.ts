@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
 import { errorMessage } from '../shared/errors';
 import { ExamExportDialogComponent } from './exam-export-dialog.component';
+import { ExamTransferComponent } from './exam-transfer.component';
 import { TopicChipsComponent } from '../shared/topics/topic-chips.component';
 import { apiTopics } from '../shared/topics/topic';
 import { textSegments } from '../shared/text-segments';
@@ -17,7 +18,7 @@ import {
 
 @Component({
   selector: 'app-exam-detail',
-  imports: [RouterLink, ExamExportDialogComponent, TopicChipsComponent, RichHtmlComponent],
+  imports: [RouterLink, ExamExportDialogComponent, TopicChipsComponent, RichHtmlComponent, ExamTransferComponent],
   template: `
     <div class="container-wide">
       <nav class="breadcrumb" aria-label="Konum">
@@ -76,6 +77,7 @@ import {
         <div class="tabs" role="tablist">
           <button role="tab" class="tab" [class.active]="tab() === 'results'" [attr.aria-selected]="tab() === 'results'" (click)="tab.set('results')">Sonuçlar</button>
           <button role="tab" class="tab" [class.active]="tab() === 'analysis'" [attr.aria-selected]="tab() === 'analysis'" (click)="tab.set('analysis')">Analiz</button>
+          <button role="tab" class="tab" [class.active]="tab() === 'transfer'" [attr.aria-selected]="tab() === 'transfer'" (click)="tab.set('transfer')">Transfer analizi</button>
           <button role="tab" class="tab" [class.active]="tab() === 'questions'" [attr.aria-selected]="tab() === 'questions'" (click)="tab.set('questions')">Sorular</button>
         </div>
 
@@ -294,6 +296,9 @@ import {
             <p class="text-secondary">Yükleniyor…</p>
           }
         }
+        @if (tab() === 'transfer') {
+          <app-exam-transfer [exam]="e" [roster]="roster()" />
+        }
         @if (showExport()) {
           <app-exam-export-dialog [exam]="e" [roster]="roster()" [results]="results()" (closed)="showExport.set(false)" />
         }
@@ -324,7 +329,7 @@ import {
     .q-opt-body { flex: 1; min-width: 0; }
     .q-why { color: var(--c-text-secondary); font-size: 0.85rem; white-space: pre-wrap; margin-top: 2px; }
     .q-expl { border-left: 3px solid var(--c-primary); background: var(--c-primary-light); padding: 6px 10px; border-radius: 4px; margin-top: 6px; }
-    .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--c-border); margin-bottom: var(--space-md); }
+    .tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--c-border); margin-bottom: var(--space-md); }
     .tab { background: none; border: none; border-bottom: 3px solid transparent; padding: 8px 16px; cursor: pointer; color: var(--c-text-secondary); font-weight: 500; }
     .tab.active { color: var(--c-primary); border-bottom-color: var(--c-primary); }
     .controls { flex-wrap: wrap; margin-bottom: var(--space-md); }
@@ -370,7 +375,7 @@ export class ExamDetailComponent implements OnInit {
   readonly analysis = signal<ExamAnalysisDto | null>(null);
   readonly error = signal('');
   readonly analysisError = signal('');
-  readonly tab = signal<'results' | 'analysis' | 'questions'>('results');
+  readonly tab = signal<'results' | 'analysis' | 'transfer' | 'questions'>('results');
   readonly publishing = signal(false);
   readonly questionRows = computed(() => {
     const groups = new Map((this.exam()?.groups ?? []).map(g => [g.id, g]));
