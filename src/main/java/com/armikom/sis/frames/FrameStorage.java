@@ -18,7 +18,15 @@ public class FrameStorage {
     }
 
     public String save(long sessionId, UUID attemptId, byte[] data) throws IOException {
-        String rel = sessionId + "/" + attemptId + ".jpg";
+        return save(sessionId, attemptId + ".jpg", data);
+    }
+
+    public String saveSelfie(long sessionId, UUID attemptId, byte[] data) throws IOException {
+        return save(sessionId, attemptId + "-selfie.jpg", data);
+    }
+
+    private String save(long sessionId, String fileName, byte[] data) throws IOException {
+        String rel = sessionId + "/" + fileName;
         Path target = root.resolve(rel).normalize();
         if (!target.startsWith(root)) throw new IOException("Path traversal detected");
         Files.createDirectories(target.getParent());

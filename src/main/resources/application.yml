@@ -80,6 +80,7 @@ app:
       geo-mode: "OFF"
       ble-mode: "OFF"
       frame-capture: true
+      selfie-capture: false
     max-clock-rtt-ms: 800
     max-geo-accuracy-m: 150
     ble-clears-latency: true

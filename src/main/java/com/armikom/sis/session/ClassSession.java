@@ -67,6 +67,9 @@ public class ClassSession {
     @Column(name = "frame_capture", nullable = false)
     private boolean frameCapture;
 
+    @Column(name = "selfie_capture", nullable = false)
+    private boolean selfieCapture;
+
     @Column(name = "epoch_start_ms")
     private Long epochStartMs;
 
@@ -131,6 +134,8 @@ public class ClassSession {
     public void setBleMode(BleMode bleMode) { this.bleMode = bleMode; }
     public boolean isFrameCapture() { return frameCapture; }
     public void setFrameCapture(boolean frameCapture) { this.frameCapture = frameCapture; }
+    public boolean isSelfieCapture() { return selfieCapture; }
+    public void setSelfieCapture(boolean selfieCapture) { this.selfieCapture = selfieCapture; }
     public Long getEpochStartMs() { return epochStartMs; }
     public void setEpochStartMs(Long epochStartMs) { this.epochStartMs = epochStartMs; }
     public Instant getOpenedAt() { return openedAt; }

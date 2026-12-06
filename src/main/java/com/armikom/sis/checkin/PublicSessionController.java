@@ -27,6 +27,7 @@ public class PublicSessionController {
                                    String title, String status, String closesAt,
                                    int refreshMs, int requiredScans,
                                    String geoMode, String bleMode, boolean frameCapture,
+                                   boolean selfieCapture,
                                    String privacyNotice, String studentNoPattern) {}
 
     @GetMapping("/{code}")
@@ -50,6 +51,7 @@ public class PublicSessionController {
                 session.getGeoMode().name(),
                 session.getBleMode().name(),
                 session.isFrameCapture(),
+                session.isSelfieCapture(),
                 session.isFrameCapture() ? props.privacyNotice() : null,
                 props.checkin().studentNoPattern()
         );

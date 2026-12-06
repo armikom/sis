@@ -100,7 +100,7 @@ export interface SessionDto {
   durationMinutes: number; refreshMs: number; requiredScans: number;
   maxSpanSlots: number; maxTokenAgeMs: number; latencyMarginMs: number;
   defaultLatencyThresholdMs: number; screenAreaRatioThreshold: number;
-  geoMode: string; bleMode: string; frameCapture: boolean;
+  geoMode: string; bleMode: string; frameCapture: boolean; selfieCapture: boolean;
   epochStartMs?: number; openedAt?: string; closesAt?: string; closedAt?: string;
   baselineLatencyMs?: number; baselineAreaRatioMax?: number;
   effectiveLatencyThresholdMs: number; effectiveAreaThreshold: number; thresholdSource: string;
@@ -122,7 +122,7 @@ export interface AttendanceDto {
   minLatencyMs?: number; latencyThresholdMs?: number; thresholdSource?: string;
   areaRatioMax?: number; areaThreshold?: number;
   geoState: string; geoDistanceM?: number; geoAccuracyM?: number;
-  clockRttMs?: number; bleVerified: boolean; hasFrame: boolean;
+  clockRttMs?: number; bleVerified: boolean; hasFrame: boolean; hasSelfie: boolean;
   userAgent?: string; cameraLabel?: string; deviceHint?: string; teacherNote?: string;
   createdAt: string; decidedAt?: string;
 }
@@ -138,7 +138,7 @@ export interface CalibrationRunDto { id: number; label: string; minLatencyMs: nu
 export interface PublicSessionDto {
   code: string; courseCode: string; courseName: string; title: string; status: string;
   closesAt?: string; refreshMs: number; requiredScans: number;
-  geoMode: string; bleMode: string; frameCapture: boolean;
+  geoMode: string; bleMode: string; frameCapture: boolean; selfieCapture: boolean;
   privacyNotice?: string; studentNoPattern: string;
 }
 

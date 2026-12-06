@@ -101,6 +101,9 @@ public class Attendance {
     @Column(name = "frame_path", length = 255)
     private String framePath;
 
+    @Column(name = "selfie_path", length = 255)
+    private String selfiePath;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "teacher_decision", nullable = false, length = 16)
     private TeacherDecision teacherDecision = TeacherDecision.NONE;
@@ -177,6 +180,8 @@ public class Attendance {
     public void setBleVerified(boolean bleVerified) { this.bleVerified = bleVerified; }
     public String getFramePath() { return framePath; }
     public void setFramePath(String framePath) { this.framePath = framePath; }
+    public String getSelfiePath() { return selfiePath; }
+    public void setSelfiePath(String selfiePath) { this.selfiePath = selfiePath; }
     public TeacherDecision getTeacherDecision() { return teacherDecision; }
     public void setTeacherDecision(TeacherDecision teacherDecision) { this.teacherDecision = teacherDecision; }
     public String getTeacherNote() { return teacherNote; }

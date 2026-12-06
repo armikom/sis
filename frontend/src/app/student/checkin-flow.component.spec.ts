@@ -6,7 +6,7 @@ import type { PublicSessionDto } from '../core/api.models';
 
 const SESSION: PublicSessionDto = {
   code: 'ABC234', courseCode: 'CENG101', courseName: 'Giriş', title: 'Hafta 5', status: 'OPEN',
-  refreshMs: 1000, requiredScans: 3, geoMode: 'OFF', bleMode: 'OFF', frameCapture: true,
+  refreshMs: 1000, requiredScans: 3, geoMode: 'OFF', bleMode: 'OFF', frameCapture: true, selfieCapture: false,
   privacyNotice: 'not', studentNoPattern: '^[0-9]{5,12}$',
 };
 

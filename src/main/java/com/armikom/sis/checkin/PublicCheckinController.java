@@ -78,6 +78,15 @@ public class PublicCheckinController {
         service.storeFrame(attemptId, deviceId, frame.getBytes(), seq);
     }
 
+    @PostMapping("/{attemptId}/selfie")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void selfie(@PathVariable UUID attemptId,
+                       @RequestParam("selfie") MultipartFile selfie,
+                       @RequestAttribute("deviceId") String deviceId) throws IOException {
+        if (selfie.isEmpty()) throw new ApiException(ErrorCode.FRAME_INVALID);
+        service.storeSelfie(attemptId, deviceId, selfie.getBytes());
+    }
+
     @PostMapping("/{attemptId}/ble-nonce")
     public CheckinService.BleNonceResponse bleNonce(@PathVariable UUID attemptId,
                                                     @RequestAttribute("deviceId") String deviceId) {

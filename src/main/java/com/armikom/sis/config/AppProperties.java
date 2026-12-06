@@ -89,7 +89,8 @@ public record AppProperties(
                 @Positive int durationMinutes,
                 String geoMode,
                 String bleMode,
-                boolean frameCapture
+                boolean frameCapture,
+                boolean selfieCapture
         ) {}
     }
 }

@@ -12,6 +12,7 @@ import 'clock_sync.dart';
 import 'geo.dart';
 import 'live_scanner.dart';
 import 'scanner_engine.dart';
+import 'selfie_capture.dart';
 
 enum FlowState { loading, closed, notFound, enterNo, intro, scanning, ble, submitting, done, error }
 
@@ -41,11 +42,12 @@ class PublicSession {
         geoMode = j.str('geoMode', 'OFF'),
         bleMode = j.str('bleMode', 'OFF'),
         frameCapture = j.flag('frameCapture'),
+        selfieCapture = j.flag('selfieCapture'),
         privacyNotice = j.strOrNull('privacyNotice'),
         studentNoPattern = j.str('studentNoPattern', r'^.+$');
   final String code, courseCode, courseName, title, status, geoMode, bleMode, studentNoPattern;
   final int requiredScans;
-  final bool frameCapture;
+  final bool frameCapture, selfieCapture;
   final String? privacyNotice;
 }
 
@@ -66,6 +68,10 @@ class CheckinApi {
 
   Future<void> uploadFrame(String attemptId, Uint8List jpeg, int seq) async {
     await api.postMultipart('/api/public/checkins/$attemptId/frame', fields: {'seq': '$seq'}, files: {'frame': ('frame.jpg', jpeg, 'image/jpeg')});
+  }
+
+  Future<void> uploadSelfie(String attemptId, Uint8List jpeg) async {
+    await api.postMultipart('/api/public/checkins/$attemptId/selfie', files: {'selfie': ('selfie.jpg', jpeg, 'image/jpeg')});
   }
 
   Future<Json> complete(String attemptId, Json data) async => Map<String, dynamic>.from(await api.post('/api/public/checkins/$attemptId/complete', data) as Map);
@@ -89,7 +95,9 @@ class CheckinFlow extends ChangeNotifier {
     Future<bool> Function()? bleAvailable,
     String? Function(String key)? readStore,
     Future<void> Function(String key, String value)? writeStore,
+    Future<Uint8List?> Function()? takeSelfie,
   })  : clock = clock ?? ClockSync.shared,
+        _takeSelfie = takeSelfie ?? captureSelfie,
         _bleAvailable = bleAvailable ?? BleProof.available,
         _read = readStore ?? Store.get,
         _write = writeStore ?? Store.set;
@@ -103,6 +111,7 @@ class CheckinFlow extends ChangeNotifier {
   final Future<bool> Function() _bleAvailable;
   final String? Function(String key) _read;
   final Future<void> Function(String key, String value) _write;
+  final Future<Uint8List?> Function() _takeSelfie;
 
   FlowState state = FlowState.loading;
   PublicSession? session;
@@ -378,6 +387,7 @@ class CheckinFlow extends ChangeNotifier {
     try {
       final upload = _frameUpload;
       if (upload != null) await Future.any([upload, Future<void>.delayed(_frameWait)]);
+      if (session!.selfieCapture) await _selfie();
       final sync2 = await clock.measure(8);
       result = await api.complete(_attemptId, {
         'sync2': {'offsetMs': wireMs(sync2.offsetMs), 'rttMs': wireMs(sync2.rttMs)},
@@ -387,6 +397,17 @@ class CheckinFlow extends ChangeNotifier {
       _set(FlowState.done);
     } catch (e) {
       _fail(_message(e), !terminalCodes.contains(_code(e)));
+    }
+  }
+
+  /// Right before the success screen: front-camera photo, best effort (missing → NO_SELFIE flag).
+  Future<void> _selfie() async {
+    try {
+      final jpeg = await _takeSelfie();
+      if (jpeg == null) return;
+      await Future.any([api.uploadSelfie(_attemptId, jpeg), Future<void>.delayed(_frameWait)]);
+    } catch (_) {
+      // The record is then marked as having no selfie.
     }
   }
 

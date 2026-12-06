@@ -36,9 +36,11 @@ class DecisionEngineTest {
             return new B(goodScans(), true, true, false, 450, "DEFAULT", 0.25, "OFF",
                     null, null, null, "SKIPPED", 90, -40, 80, -45, false);
         }
-        DecisionInput input() {
+        DecisionInput input() { return input(false, false); }
+        DecisionInput input(boolean selfieCapture, boolean selfie) {
             return new DecisionInput(scans, frame, frameCapture, ble, true, threshold, source, area, geoMode,
-                    lat, lng, acc, geoState, 39.8912, 32.7835, 50, 150, s1rtt, s1off, s2rtt, s2off, 800, camReused);
+                    lat, lng, acc, geoState, 39.8912, 32.7835, 50, 150, s1rtt, s1off, s2rtt, s2off, 800, camReused,
+                    selfieCapture, selfie);
         }
         B with(java.util.function.UnaryOperator<B> f) { return f.apply(this); }
     }
@@ -97,6 +99,14 @@ class DecisionEngineTest {
         Decision d = eval(b);
         assertEquals(Set.of(), d.flags());
         assertEquals(700, d.minLatencyMs());
+    }
+
+    @Test
+    void noSelfie() {
+        assertEquals(Set.of(Flag.NO_SELFIE), engine.evaluate(B.ok().input(true, false)).flags());
+        assertEquals(AttendanceStatus.FLAGGED, engine.evaluate(B.ok().input(true, false)).status());
+        assertEquals(Set.of(), engine.evaluate(B.ok().input(true, true)).flags());
+        assertEquals(Set.of(), engine.evaluate(B.ok().input(false, false)).flags());
     }
 
     @Test

@@ -32,5 +32,7 @@ public record DecisionInput(
         Integer sync2RttMs,
         Integer sync2OffsetMs,
         int maxClockRttMs,
-        boolean cameraReused
+        boolean cameraReused,
+        boolean selfieCaptureEnabled,
+        boolean selfieUploaded
 ) {}

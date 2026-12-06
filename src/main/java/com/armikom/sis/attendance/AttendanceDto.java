@@ -11,6 +11,7 @@ public record AttendanceDto(long id, String studentNo, String fullName, String s
                             Double areaRatioMax, Double areaThreshold,
                             String geoState, Double geoDistanceM, Double geoAccuracyM,
                             Integer clockRttMs, boolean bleVerified, boolean hasFrame,
+                            boolean hasSelfie,
                             String userAgent, String cameraLabel, String deviceHint,
                             String teacherNote, String createdAt, String decidedAt) {
 
@@ -23,6 +24,7 @@ public record AttendanceDto(long id, String studentNo, String fullName, String s
                 a.getAreaRatioMax(), a.getAreaThreshold(),
                 a.getGeoState().name(), a.getGeoDistanceM(), a.getGeoAccuracyM(),
                 a.getClockRttMs(), a.isBleVerified(), a.getFramePath() != null,
+                a.getSelfiePath() != null,
                 a.getUserAgent(), a.getCameraLabel(), deviceHint,
                 a.getTeacherNote(), a.getCreatedAt().toString(),
                 a.getDecidedAt() != null ? a.getDecidedAt().toString() : null);

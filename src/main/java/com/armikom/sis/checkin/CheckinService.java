@@ -243,6 +243,20 @@ public class CheckinService {
         attempt.setFrameSeq(seq);
     }
 
+    /** Front-camera photo taken right before completion; the first one of an attempt is kept. */
+    @Transactional(noRollbackFor = ApiException.class)
+    public void storeSelfie(UUID attemptId, String deviceId, byte[] data) throws IOException {
+        CheckinAttempt attempt = getScanningAttempt(attemptId, deviceId);
+        if (!attempt.getSession().isSelfieCapture() || attempt.getSelfiePath() != null) return;
+        if (!isJpeg(data)) throw new ApiException(ErrorCode.FRAME_INVALID);
+        attempt.setSelfiePath(frameStorage.saveSelfie(attempt.getSessionId(), attempt.getId(), data));
+    }
+
+    private boolean isJpeg(byte[] data) {
+        return data.length >= 3 && data[0] == (byte) 0xFF && data[1] == (byte) 0xD8 && data[2] == (byte) 0xFF
+                && data.length <= props.frames().maxBytes();
+    }
+
     public record BleNonceResponse(String nonce, long expiresInMs,
                                    String serviceUuid, String nonceCharUuid,
                                    String responseCharUuid, String beaconName) {}
@@ -373,7 +387,9 @@ public class CheckinService {
                 req.sync2() != null ? Math.max(0, req.sync2().rttMs()) : null,
                 req.sync2() != null ? req.sync2().offsetMs() : null,
                 props.checkin().maxClockRttMs(),
-                cameraReused
+                cameraReused,
+                session.isSelfieCapture(),
+                attempt.getSelfiePath() != null
         );
         Decision decision = decisionEngine.evaluate(input);
 
@@ -402,6 +418,7 @@ public class CheckinService {
         att.setUserAgent(attempt.getUserAgent());
         att.setBleVerified(attempt.isBleVerified());
         att.setFramePath(attempt.getFramePath());
+        att.setSelfiePath(attempt.getSelfiePath());
 
         att.setFullName(student.fullName());
 

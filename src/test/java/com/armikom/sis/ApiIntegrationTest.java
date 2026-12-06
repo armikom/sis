@@ -333,11 +333,12 @@ class ApiIntegrationTest {
         long courseId = createCourse(t1());
         String no = studentNo();
         addRoster(courseId, no, "Ayşe Yılmaz");
-        S s = S.of(openSession(courseId, Map.of("requireRoster", true, "frameCapture", true)));
+        S s = S.of(openSession(courseId, Map.of("requireRoster", true, "frameCapture", true, "selfieCapture", true)));
         Cookie yd = newDevice();
 
         mvc.perform(get("/api/public/sessions/" + s.code().toLowerCase()))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.selfieCapture").value(true))
                 .andExpect(jsonPath("$.status").value("OPEN"))
                 .andExpect(jsonPath("$.requiredScans").value(3))
                 .andExpect(jsonPath("$.privacyNotice").isString());
@@ -369,6 +370,13 @@ class ApiIntegrationTest {
                 .andExpect(jsonPath("$.distinctValid").value(3))
                 .andExpect(jsonPath("$.complete").value(true));
 
+        mvc.perform(multipart("/api/public/checkins/" + attemptId + "/selfie")
+                        .file(new MockMultipartFile("selfie", "s.jpg", "image/jpeg", new byte[]{1, 2, 3})).cookie(yd))
+                .andExpect(status().isBadRequest());   // not a JPEG
+        mvc.perform(multipart("/api/public/checkins/" + attemptId + "/selfie")
+                        .file(new MockMultipartFile("selfie", "s.jpg", "image/jpeg", jpeg)).cookie(yd))
+                .andExpect(status().isNoContent());
+
         complete(yd, attemptId)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result").value("RECORDED"))
@@ -379,7 +387,12 @@ class ApiIntegrationTest {
         assertEquals("ACCEPTED", att.get("status").asString());
         assertEquals(180, att.get("minLatencyMs").asInt());
         assertTrue(att.get("hasFrame").asBoolean());
+        assertTrue(att.get("hasSelfie").asBoolean());
         assertTrue(att.get("present").asBoolean());
+
+        mvc.perform(get("/api/sessions/" + s.id() + "/attendances/" + att.get("id").asLong() + "/selfie").with(t1()))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_JPEG));
 
         mvc.perform(get("/api/sessions/" + s.id() + "/attendances/" + att.get("id").asLong() + "/frame").with(t1()))
                 .andExpect(status().isOk())

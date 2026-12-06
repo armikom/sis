@@ -34,6 +34,7 @@ class _SessionCreatePageState extends State<SessionCreatePage> {
   final _requiredScans = TextEditingController(text: '3');
   String _geoMode = 'OFF', _bleMode = 'OFF';
   bool _frameCapture = true;
+  bool _selfieCapture = false;
 
   @override
   void initState() {
@@ -122,6 +123,7 @@ class _SessionCreatePageState extends State<SessionCreatePage> {
         'geoMode': _geoMode,
         'bleMode': _bleMode,
         'frameCapture': _frameCapture,
+        'selfieCapture': _selfieCapture,
         'classroomId': ?_classroomId,
       }) as Map);
       // The session exists now; if opening fails the dashboard still offers "Başlat".
@@ -228,6 +230,13 @@ class _SessionCreatePageState extends State<SessionCreatePage> {
                   onChanged: (v) => setState(() => _bleMode = v ?? 'OFF'),
                 ),
                 SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Kare yakalama'), value: _frameCapture, onChanged: (v) => setState(() => _frameCapture = v)),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Selfie (ön kamera fotoğrafı)'),
+                  subtitle: const Text('Yoklama tamamlanmadan hemen önce ön kameradan öğrencinin fotoğrafı çekilir.'),
+                  value: _selfieCapture,
+                  onChanged: (v) => setState(() => _selfieCapture = v),
+                ),
               ],
             ),
           ),

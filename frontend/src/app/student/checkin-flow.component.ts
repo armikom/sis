@@ -5,6 +5,7 @@ import { ApiService } from '../core/api.service';
 import { ClockSyncService } from '../core/clock-sync.service';
 import { ScannerEngine, type ScanEvent } from '../scanner/scanner-engine';
 import { sha256Hex } from '../scanner/camera';
+import { captureSelfie } from '../scanner/selfie';
 import { MSG } from '../shared/messages';
 import { errorMessage } from '../shared/errors';
 import { getItem, setItem } from '../core/storage';
@@ -41,6 +42,9 @@ const FRAME_WAIT_MS = 5000;
           <button class="btn btn-outline btn-light" (click)="cancelScan()">{{ msg.student.cancel }}</button>
         </div>
       </div>
+
+      <!-- Front camera for the selfie: rendered (iOS paints no frames into display:none video) but invisible. -->
+      <video #selfieEl class="selfie-video" playsinline muted aria-hidden="true"></video>
 
       @switch (state()) {
         @case ('loading') { <div class="center"><div class="spinner" role="status" aria-label="Yükleniyor"></div></div> }
@@ -161,6 +165,7 @@ const FRAME_WAIT_MS = 5000;
     @keyframes spin { to { transform: rotate(360deg); } }
     .done-icon { width: 88px; height: 88px; margin: 0 auto 8px; border-radius: 50%; background: var(--c-success-light); color: var(--c-success); font-size: 3rem; display: flex; align-items: center; justify-content: center; }
     .hidden { display: none !important; }
+    .selfie-video { position: fixed; left: 0; top: 0; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
     .scan-view { position: relative; width: 100%; height: 100vh; height: 100dvh; overflow: hidden; background: #000; }
     .scan-view video { width: 100%; height: 100%; object-fit: cover; }
     .scan-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
@@ -181,6 +186,7 @@ export class CheckinFlowComponent implements OnInit, OnDestroy {
   readonly msg = MSG;
   readonly code = input.required<string>();
   readonly videoEl = viewChild.required<ElementRef<HTMLVideoElement>>('videoEl');
+  readonly selfieEl = viewChild.required<ElementRef<HTMLVideoElement>>('selfieEl');
 
   readonly state = signal<FlowState>('loading');
   readonly session = signal<PublicSessionDto | null>(null);
@@ -448,6 +454,7 @@ export class CheckinFlowComponent implements OnInit, OnDestroy {
       if (this.frameUpload) {
         await Promise.race([this.frameUpload, new Promise(r => setTimeout(r, FRAME_WAIT_MS))]);
       }
+      if (this.session()!.selfieCapture) await this.takeSelfie();
       const sync2 = await this.clock.measure(8);
       const res = await this.api.completeCheckin(this.attemptId, {
         sync2: { offsetMs: Math.round(sync2.offsetMs), rttMs: Math.round(sync2.rttMs) },
@@ -459,6 +466,15 @@ export class CheckinFlowComponent implements OnInit, OnDestroy {
     } catch (e: unknown) {
       this.fail(errorMessage(e), !TERMINAL.has((e as ApiError)?.code));
     }
+  }
+
+  /** Right before the success screen: front-camera photo, best effort (missing → NO_SELFIE flag). */
+  private async takeSelfie(): Promise<void> {
+    const blob = await captureSelfie(this.selfieEl().nativeElement);
+    if (!blob) return;
+    try {
+      await Promise.race([this.api.uploadSelfie(this.attemptId, blob), new Promise(r => setTimeout(r, FRAME_WAIT_MS))]);
+    } catch { /* NO_SELFIE flag */ }
   }
 
   private fail(message: string, canRetry: boolean) {

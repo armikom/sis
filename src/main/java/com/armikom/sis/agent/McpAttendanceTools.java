@@ -36,7 +36,7 @@ import static com.armikom.sis.agent.McpTool.strList;
 /**
  * MCP tools for course staff about attendance (yoklama): sessions, attendance records, manual attendance, reports
  * and the CSV export. They call the same services as the staff screens. The session key, the display configuration,
- * raw tokens and frame images never leave the server through these tools.
+ * raw tokens, frame images and selfies never leave the server through these tools.
  */
 @Component
 @Order(4)
@@ -97,7 +97,9 @@ public class McpAttendanceTools implements McpToolProvider {
                                         names(GeoMode.values())),
                                 "ble_mode", oneOf("BLE beacon check: OFF, or OPTIONAL (the classroom needs a BLE "
                                         + "key).", names(BleMode.values())),
-                                "frame_capture", bool("Store a camera frame of each check-in.")),
+                                "frame_capture", bool("Store a camera frame of each check-in."),
+                                "selfie_capture", bool("Take a front-camera photo of the student right before "
+                                        + "each check-in completes (off by default).")),
                         c -> createSession(c)),
                 McpTool.write(t, "open_session", "Open an attendance session",
                         "Opens a DRAFT session: students can check in from now until the duration ends. The QR "
@@ -211,7 +213,8 @@ public class McpAttendanceTools implements McpToolProvider {
                 : null;
         ClassSession s = sessions.create(new SessionService.CreateCommand(courseId, classroomId, a.str("title"),
                 a.optInt("duration_minutes"), null, a.optInt("required_scans"),
-                a.optStr("geo_mode"), a.optStr("ble_mode"), a.optBool("frame_capture")));
+                a.optStr("geo_mode"), a.optStr("ble_mode"), a.optBool("frame_capture"),
+                a.optBool("selfie_capture")));
         return detail(s);
     }
 
@@ -255,7 +258,7 @@ public class McpAttendanceTools implements McpToolProvider {
                 s.getMaxSpanSlots(), s.getMaxTokenAgeMs(), s.getLatencyMarginMs(),
                 s.getDefaultLatencyThresholdMs(), s.getScreenAreaRatioThreshold(),
                 s.getGeoMode().name(), s.getBleMode().name(),
-                s.isFrameCapture(),
+                s.isFrameCapture(), s.isSelfieCapture(),
                 s.getEpochStartMs(),
                 s.getOpenedAt() != null ? s.getOpenedAt().toString() : null,
                 s.getClosesAt() != null ? s.getClosesAt().toString() : null,

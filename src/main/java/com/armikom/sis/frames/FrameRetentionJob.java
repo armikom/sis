@@ -17,7 +17,7 @@ import java.time.Duration;
 import java.time.Instant;
 
 /**
- * Removes camera frames of sessions closed more than {@code retention-days} ago — including frames of
+ * Removes camera frames and selfies of sessions closed more than {@code retention-days} ago — including frames of
  * attempts that never became an attendance (05 §9.6).
  */
 @Component
@@ -50,7 +50,8 @@ public class FrameRetentionJob {
                 .map(ClassSession::getId).toList();
         if (ids.isEmpty()) return 0;
         ids.forEach(frameStorage::deleteSessionDir);
-        int cleared = attendanceRepo.clearFramePaths(ids) + attemptRepo.clearFramePaths(ids);
+        int cleared = attendanceRepo.clearFramePaths(ids) + attemptRepo.clearFramePaths(ids)
+                + attendanceRepo.clearSelfiePaths(ids) + attemptRepo.clearSelfiePaths(ids);
         if (cleared > 0) log.info("Removed frames of {} records in {} sessions", cleared, ids.size());
         return cleared;
     }

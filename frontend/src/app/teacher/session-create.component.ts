@@ -64,6 +64,11 @@ import type { CourseDto, ClassroomDto } from '../core/api.models';
               <input type="checkbox" [(ngModel)]="frameCapture" name="frameCapture" id="fc" />
               <label for="fc">{{ msg.sessions.frameCapture }}</label>
             </div>
+            <div class="form-group" style="flex-direction:row;gap:var(--space-sm);align-items:center">
+              <input type="checkbox" [(ngModel)]="selfieCapture" name="selfieCapture" id="sc" />
+              <label for="sc">{{ msg.sessions.selfieCapture }}</label>
+            </div>
+            <span class="text-sm text-secondary">Selfie: yoklama tamamlanmadan hemen önce ön kameradan öğrencinin fotoğrafı çekilir; ikinci telefonla arkadaşı yerine yoklama vermeyi ortaya çıkarır.</span>
           </div>
         </details>
 
@@ -94,6 +99,7 @@ export class SessionCreateComponent implements OnInit {
   geoMode = 'OFF';
   bleMode = 'OFF';
   frameCapture = true;
+  selfieCapture = false;
   openAfterCreate = false;
 
   async ngOnInit() {
@@ -121,6 +127,7 @@ export class SessionCreateComponent implements OnInit {
       geoMode: this.geoMode,
       bleMode: this.bleMode,
       frameCapture: this.frameCapture,
+      selfieCapture: this.selfieCapture,
     };
     if (this.classroomId != null) data['classroomId'] = this.classroomId;
     this.error.set('');

@@ -122,6 +122,10 @@ export class ApiService {
     const fd = new FormData(); fd.append('frame', frame, 'frame.jpg'); fd.append('seq', String(seq));
     return firstValueFrom(this.http.post<void>(`/api/public/checkins/${attemptId}/frame`, fd));
   }
+  uploadSelfie(attemptId: string, selfie: Blob) {
+    const fd = new FormData(); fd.append('selfie', selfie, 'selfie.jpg');
+    return firstValueFrom(this.http.post<void>(`/api/public/checkins/${attemptId}/selfie`, fd));
+  }
   bleNonce(attemptId: string) { return firstValueFrom(this.http.post<M.BleNonceResponse>(`/api/public/checkins/${attemptId}/ble-nonce`, {})); }
   bleVerify(attemptId: string, response: string) { return firstValueFrom(this.http.post<M.BleVerifyResponse>(`/api/public/checkins/${attemptId}/ble`, { response })); }
   completeCheckin(attemptId: string, data: Record<string, unknown>) { return firstValueFrom(this.http.post<M.CompleteResponse>(`/api/public/checkins/${attemptId}/complete`, data)); }

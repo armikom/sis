@@ -174,18 +174,28 @@ public class AttendanceService {
     public void delete(long sessionId, long attId) {
         Attendance att = find(sessionId, attId);
         String framePath = att.getFramePath();
+        String selfiePath = att.getSelfiePath();
         repo.delete(att);
         repo.flush();
         frameStorage.delete(framePath);
+        frameStorage.delete(selfiePath);
         liveEvents.attendanceDeleted(att.getSession(), attId);
     }
 
     @Transactional(readOnly = true)
     public byte[] loadFrame(long sessionId, long attId) {
-        Attendance att = find(sessionId, attId);
-        if (att.getFramePath() == null) throw new ApiException(ErrorCode.NOT_FOUND);
+        return loadImage(find(sessionId, attId).getFramePath());
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] loadSelfie(long sessionId, long attId) {
+        return loadImage(find(sessionId, attId).getSelfiePath());
+    }
+
+    private byte[] loadImage(String path) {
+        if (path == null) throw new ApiException(ErrorCode.NOT_FOUND);
         try {
-            return frameStorage.load(att.getFramePath());
+            return frameStorage.load(path);
         } catch (IOException e) {
             throw new ApiException(ErrorCode.NOT_FOUND);
         }

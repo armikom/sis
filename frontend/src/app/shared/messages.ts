@@ -33,7 +33,7 @@ export const MSG = {
   sessions: {
     create: 'Yeni oturum', title: 'Başlık', duration: 'Süre (dk)', refresh: 'QR yenileme (ms)',
     requiredScans: 'Gerekli tarama', geoMode: 'Konum modu',
-    bleMode: 'BLE modu', frameCapture: 'Kare yakalama', advanced: 'Gelişmiş ayarlar',
+    bleMode: 'BLE modu', frameCapture: 'Kare yakalama', selfieCapture: 'Selfie (ön kamera fotoğrafı)', advanced: 'Gelişmiş ayarlar',
     open: 'Başlat', extend: 'Uzat (+5 dk)', close: 'Kapat', reopen: 'Tekrar aç', delete: 'Sil', display: 'Display',
     reopenConfirm: 'Yoklamayı tekrar açmak istediğinize emin misiniz? Yeni bir kod oluşturulacak.',
     status: { DRAFT: 'Taslak', OPEN: 'Açık', CLOSED: 'Kapandı' },

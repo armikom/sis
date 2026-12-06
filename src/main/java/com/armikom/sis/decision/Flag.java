@@ -4,6 +4,7 @@ public enum Flag {
     LATENCY_HIGH,
     SCREEN_SUSPECT,
     NO_FRAME,
+    NO_SELFIE,
     CLOCK_POOR,
     CLOCK_INCONSISTENT,
     GEO_OUTSIDE,

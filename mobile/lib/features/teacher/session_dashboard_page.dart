@@ -632,6 +632,7 @@ class _SessionDashboardPageState extends State<SessionDashboardPage> {
                   Text(_time(a.date('createdAt')), style: mono(context, size: 12.5, color: c.muted)),
                   if (latency != null) Text('$latency ms', style: mono(context, size: 12.5, color: _overThreshold(a) ? c.danger : c.muted)),
                   if (a.flag('bleVerified')) Icon(Icons.bluetooth_connected, size: 14, color: c.success),
+                  if (a.flag('hasSelfie')) Icon(Icons.face_outlined, size: 14, color: c.muted),
                   if (a.flag('hasFrame')) Icon(Icons.image_outlined, size: 14, color: c.muted),
                 ]),
                 if (flags.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Wrap(spacing: 4, runSpacing: 4, children: [for (final f in flags) FlagPill(f)])),
@@ -677,6 +678,7 @@ class _SessionDashboardPageState extends State<SessionDashboardPage> {
                         Text(a.intOrNull('minLatencyMs') == null ? '' : '${a.integer('minLatencyMs')} ms', style: mono(context, size: 13, color: _overThreshold(a) ? c.danger : c.ink)),
                         a.flag('bleVerified') ? Tooltip(message: 'BLE doğrulandı', child: Icon(Icons.bluetooth_connected, size: 16, color: c.success)) : const SizedBox.shrink(),
                         Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.end, children: [
+                          if (a.flag('hasSelfie')) Tooltip(message: 'Selfie var', child: Padding(padding: const EdgeInsets.only(right: 6), child: Icon(Icons.face_outlined, size: 18, color: c.muted))),
                           if (a.flag('hasFrame')) Tooltip(message: 'Kamera karesi var', child: Padding(padding: const EdgeInsets.only(right: 6), child: Icon(Icons.image_outlined, size: 18, color: c.muted))),
                           if (a.flag('pending')) ..._quickButtons(a),
                         ]),
@@ -741,14 +743,15 @@ class _RecordDetailState extends State<_RecordDetail> {
   late final _note = TextEditingController(text: _a.str('teacherNote'));
   String _error = '';
   bool _busy = false;
-  Uint8List? _frame;
-  String _frameError = '';
+  Uint8List? _frame, _selfie;
+  String _frameError = '', _selfieError = '';
 
   @override
   void initState() {
     super.initState();
     widget.selected.addListener(_onLive);
     if (_a.flag('hasFrame')) _loadFrame();
+    if (_a.flag('hasSelfie')) _loadSelfie();
   }
 
   @override
@@ -775,6 +778,15 @@ class _RecordDetailState extends State<_RecordDetail> {
       if (mounted) setState(() => _frame = bytes);
     } catch (e) {
       if (mounted) setState(() => _frameError = 'Kamera karesi yüklenemedi.');
+    }
+  }
+
+  Future<void> _loadSelfie() async {
+    try {
+      final bytes = await api.getBytes('/api/sessions/${widget.sessionId}/attendances/${_a.integer('id')}/selfie');
+      if (mounted) setState(() => _selfie = bytes);
+    } catch (e) {
+      if (mounted) setState(() => _selfieError = 'Selfie yüklenemedi.');
     }
   }
 
@@ -832,6 +844,25 @@ class _RecordDetailState extends State<_RecordDetail> {
         Text(_time(a.date('createdAt')), style: mono(context, size: 13, color: c.muted)),
       ]),
       const SizedBox(height: 12),
+      if (a.flag('hasSelfie')) ...[
+        Text('Selfie', style: context.text.bodySmall),
+        const SizedBox(height: 4),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: _selfie != null
+              ? ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 320),
+                  child: Image.memory(_selfie!, fit: BoxFit.contain, gaplessPlayback: true, semanticLabel: 'Yoklama tamamlanırken ön kameradan çekilen fotoğraf'),
+                )
+              : Container(
+                  height: 160,
+                  color: c.paper,
+                  alignment: Alignment.center,
+                  child: _selfieError.isEmpty ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2)) : Text(_selfieError, style: context.text.bodySmall),
+                ),
+        ),
+        const SizedBox(height: 12),
+      ],
       if (a.flag('hasFrame')) ...[
         ClipRRect(
           borderRadius: BorderRadius.circular(10),

@@ -72,7 +72,8 @@ public class SessionService {
 
     public record CreateCommand(long courseId, Long classroomId, String title,
                                 Integer durationMinutes, Integer refreshMs, Integer requiredScans,
-                                String geoMode, String bleMode, Boolean frameCapture) {}
+                                String geoMode, String bleMode, Boolean frameCapture,
+                                Boolean selfieCapture) {}
 
     @Transactional(readOnly = true)
     public List<ClassSession> listAll(Long courseId, SessionStatus status) {
@@ -147,6 +148,7 @@ public class SessionService {
         s.setGeoMode(geoMode);
         s.setBleMode(bleMode);
         s.setFrameCapture(cmd.frameCapture() != null ? cmd.frameCapture() : defaults.frameCapture());
+        s.setSelfieCapture(cmd.selfieCapture() != null ? cmd.selfieCapture() : defaults.selfieCapture());
         return sessionRepo.save(s);
     }
 

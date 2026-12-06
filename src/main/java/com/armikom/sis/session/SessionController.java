@@ -35,7 +35,7 @@ public class SessionController {
                                    int maxSpanSlots, int maxTokenAgeMs, int latencyMarginMs,
                                    int defaultLatencyThresholdMs, double screenAreaRatioThreshold,
                                    String geoMode, String bleMode,
-                                   boolean frameCapture,
+                                   boolean frameCapture, boolean selfieCapture,
                                    Long epochStartMs, String openedAt, String closesAt, String closedAt,
                                    Integer baselineLatencyMs, Double baselineAreaRatioMax,
                                    int effectiveLatencyThresholdMs, double effectiveAreaThreshold,
@@ -47,7 +47,7 @@ public class SessionController {
                                        @NotBlank String title, Integer durationMinutes,
                                        Integer refreshMs, Integer requiredScans,
                                        String geoMode, String bleMode,
-                                       Boolean frameCapture) {}
+                                       Boolean frameCapture, Boolean selfieCapture) {}
 
     public record ExtendRequest(@NotNull Integer minutes) {}
     public record ReopenRequest(Integer minutes) {}
@@ -75,7 +75,7 @@ public class SessionController {
     public SessionDetailDto create(@Valid @RequestBody CreateSessionRequest req) {
         ClassSession s = service.create(new SessionService.CreateCommand(req.courseId(), req.classroomId(),
                 req.title(), req.durationMinutes(), req.refreshMs(), req.requiredScans(),
-                req.geoMode(), req.bleMode(), req.frameCapture()));
+                req.geoMode(), req.bleMode(), req.frameCapture(), req.selfieCapture()));
         return toDetail(s);
     }
 
@@ -164,7 +164,7 @@ public class SessionController {
                 s.getMaxSpanSlots(), s.getMaxTokenAgeMs(), s.getLatencyMarginMs(),
                 s.getDefaultLatencyThresholdMs(), s.getScreenAreaRatioThreshold(),
                 s.getGeoMode().name(), s.getBleMode().name(),
-                s.isFrameCapture(),
+                s.isFrameCapture(), s.isSelfieCapture(),
                 s.getEpochStartMs(),
                 s.getOpenedAt() != null ? s.getOpenedAt().toString() : null,
                 s.getClosesAt() != null ? s.getClosesAt().toString() : null,

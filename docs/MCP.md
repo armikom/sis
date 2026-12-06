@@ -218,7 +218,7 @@ there.
 |---|---|---|
 | `list_sessions` | `status?` (`DRAFT`/`OPEN`/`CLOSED`) | Session summaries of the course, newest first: status, `closesAt`, `attendanceCount`, `flaggedPendingCount` |
 | `get_session` | `session_id` | Session detail as `GET /api/sessions/{id}` (settings, thresholds, times, `joinUrl` when not DRAFT). Never the session key or display config |
-| `create_session` | `title`, `duration_minutes?`, `classroom?` (id or exact name), `required_scans?`, `geo_mode?`, `ble_mode?`, `frame_capture?` | Creates a DRAFT session (not open). Ask first. Unset settings take the site defaults; `classroom` is looked up among classrooms owned by the caller or any staff of the course |
+| `create_session` | `title`, `duration_minutes?`, `classroom?` (id or exact name), `required_scans?`, `geo_mode?`, `ble_mode?`, `frame_capture?`, `selfie_capture?` | Creates a DRAFT session (not open). Ask first. Unset settings take the site defaults; `classroom` is looked up among classrooms owned by the caller or any staff of the course |
 | `open_session` | `session_id` | DRAFT → OPEN. The QR display stays on the web site |
 | `extend_session` | `session_id`, `minutes` | OPEN only (1–240) |
 | `close_session` | `session_id` | OPEN → CLOSED |

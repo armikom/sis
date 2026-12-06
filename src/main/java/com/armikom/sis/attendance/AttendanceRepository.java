@@ -24,4 +24,8 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
     @Modifying
     @Query("update Attendance a set a.framePath = null where a.session.id in :sessionIds and a.framePath is not null")
     int clearFramePaths(@Param("sessionIds") Collection<Long> sessionIds);
+
+    @Modifying
+    @Query("update Attendance a set a.selfiePath = null where a.session.id in :sessionIds and a.selfiePath is not null")
+    int clearSelfiePaths(@Param("sessionIds") Collection<Long> sessionIds);
 }

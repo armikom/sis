@@ -225,6 +225,7 @@ import type { SessionDto, AttendanceDto, AttemptDto, AttemptRejectedEvent, Roste
                     </td>
                     <td>@if (a.bleVerified) { <span title="BLE doğrulandı">✓</span> }</td>
                     <td class="row-actions">
+                      @if (a.hasSelfie) { <span title="Selfie var" aria-label="Selfie var">👤</span> }
                       @if (a.hasFrame) { <span title="Kamera karesi var" aria-label="Kamera karesi var">🖼</span> }
                       @if (a.pending) {
                         <button class="btn btn-sm btn-quick btn-quick-ok" (click)="quickDecide($event, a, 'APPROVED')" [attr.aria-label]="a.studentNo + ' onayla'" title="Onayla">✓</button>
@@ -247,7 +248,16 @@ import type { SessionDto, AttendanceDto, AttemptDto, AttemptRejectedEvent, Roste
               </div>
               <div class="mb-md"><span class="badge" [class.badge-success]="a.present" [class.badge-warning]="a.pending" [class.badge-danger]="a.teacherDecision==='REJECTED'" [class.badge-info]="a.excused">{{ decisionLabel(a) }}</span>
                 <span class="text-sm text-secondary"> {{ formatTime(a.createdAt) }}</span></div>
-              @if (a.hasFrame) { <img [src]="'/api/sessions/' + s.id + '/attendances/' + a.id + '/frame'" alt="Okutma anındaki kamera karesi" style="width:100%;border-radius:var(--radius-sm);margin-bottom:var(--space-md)" /> }
+              @if (a.hasSelfie || a.hasFrame) {
+                <div class="shots" [class.two]="a.hasSelfie && a.hasFrame">
+                  @if (a.hasSelfie) {
+                    <figure><img [src]="'/api/sessions/' + s.id + '/attendances/' + a.id + '/selfie'" alt="Yoklama tamamlanırken ön kameradan çekilen fotoğraf" /><figcaption>Selfie</figcaption></figure>
+                  }
+                  @if (a.hasFrame) {
+                    <figure><img [src]="'/api/sessions/' + s.id + '/attendances/' + a.id + '/frame'" alt="Okutma anındaki kamera karesi" /><figcaption>QR okutma karesi</figcaption></figure>
+                  }
+                </div>
+              }
               <div class="text-sm detail-grid">
                 <div>Gecikme: <strong>{{ a.minLatencyMs ?? '-' }} ms</strong></div>
                 <div>Eşik: {{ a.latencyThresholdMs ?? '-' }} ms ({{ a.thresholdSource === 'CALIBRATED' ? msg.dashboard.calibrated : msg.dashboard.defaultLabel }})</div>
@@ -287,6 +297,22 @@ import type { SessionDto, AttendanceDto, AttemptDto, AttemptRejectedEvent, Roste
           </div>
         }
 
+        @if (selfies().length > 0) {
+          <details class="mt-md" style="padding:0 var(--space-md)">
+            <summary style="cursor:pointer;font-weight:500">Selfie'ler ({{ selfies().length }})</summary>
+            <p class="text-sm text-secondary">Aynı yüz birden fazla öğrencide ya da kaydın sahibi olmayan biri görünüyorsa kayda tıklayıp inceleyin.</p>
+            <div class="selfie-grid">
+              @for (a of selfies(); track a.id) {
+                <button type="button" class="selfie-cell" (click)="selectAtt(a)" [attr.aria-label]="a.studentNo + ' kaydını aç'">
+                  <img [src]="'/api/sessions/' + s.id + '/attendances/' + a.id + '/selfie'" alt="" loading="lazy" />
+                  <span class="text-mono">{{ a.studentNo }}</span>
+                  <span class="selfie-name">{{ a.fullName }}</span>
+                </button>
+              }
+            </div>
+          </details>
+        }
+
         <details class="mt-md" style="padding:0 var(--space-md)">
           <summary style="cursor:pointer;font-weight:500">{{ msg.dashboard.rejectedAttempts }} ({{ attempts().length }})</summary>
           @if (attempts().length === 0) {
@@ -312,6 +338,16 @@ import type { SessionDto, AttendanceDto, AttemptDto, AttemptRejectedEvent, Roste
     </div>
   `,
   styles: [`
+    .shots { display: grid; gap: var(--space-sm); margin-bottom: var(--space-md); }
+    .shots.two { grid-template-columns: 1fr 1fr; }
+    .shots figure { margin: 0; }
+    .shots img { width: 100%; border-radius: var(--radius-sm); display: block; }
+    .shots figcaption { font-size: 0.75rem; color: var(--c-text-secondary, #666); margin-top: 2px; }
+    .selfie-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: var(--space-sm); margin: var(--space-sm) 0 var(--space-md); }
+    .selfie-cell { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 4px; border: 1px solid var(--c-border); border-radius: var(--radius-sm); background: var(--c-surface, transparent); cursor: pointer; text-align: left; font: inherit; color: inherit; }
+    .selfie-cell img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 4px; background: var(--c-border); }
+    .selfie-cell span { font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .selfie-name { color: var(--c-text-secondary, #666); }
     .check-row { display: flex; gap: var(--space-sm); align-items: center; margin-bottom: var(--space-md); cursor: pointer; }
     .highlight { animation: flash 1s ease-out; }
     @keyframes flash { from { background: var(--c-warning-light); } to { background: transparent; } }
@@ -380,6 +416,7 @@ export class SessionDashboardComponent implements OnInit, OnDestroy {
     { key: 'excused', label: MSG.dashboard.excused },
   ];
 
+  readonly selfies = computed(() => this.attendances().filter(a => a.hasSelfie));
   readonly filtered = computed(() => {
     const f = this.filter();
     const q = this.search().trim().toLocaleLowerCase('tr-TR');

@@ -38,6 +38,9 @@ public class CheckinAttempt {
     @Column(name = "frame_path", length = 255)
     private String framePath;
 
+    @Column(name = "selfie_path", length = 255)
+    private String selfiePath;
+
     @Column(name = "frame_seq")
     private Integer frameSeq;
 
@@ -90,6 +93,8 @@ public class CheckinAttempt {
     public void setResultCode(String resultCode) { this.resultCode = resultCode; }
     public String getFramePath() { return framePath; }
     public void setFramePath(String framePath) { this.framePath = framePath; }
+    public String getSelfiePath() { return selfiePath; }
+    public void setSelfiePath(String selfiePath) { this.selfiePath = selfiePath; }
     public Integer getFrameSeq() { return frameSeq; }
     public void setFrameSeq(Integer frameSeq) { this.frameSeq = frameSeq; }
     public String getBleNonce() { return bleNonce; }

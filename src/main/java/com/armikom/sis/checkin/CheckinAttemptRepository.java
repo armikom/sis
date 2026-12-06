@@ -19,6 +19,10 @@ public interface CheckinAttemptRepository extends JpaRepository<CheckinAttempt, 
     @Query("update CheckinAttempt a set a.framePath = null where a.session.id in :sessionIds and a.framePath is not null")
     int clearFramePaths(@Param("sessionIds") Collection<Long> sessionIds);
 
+    @Modifying
+    @Query("update CheckinAttempt a set a.selfiePath = null where a.session.id in :sessionIds and a.selfiePath is not null")
+    int clearSelfiePaths(@Param("sessionIds") Collection<Long> sessionIds);
+
     /** Bulk delete; scan_record rows go with them via ON DELETE CASCADE. */
     @Modifying
     @Query("delete from CheckinAttempt a where a.session.id in :sessionIds")

@@ -78,6 +78,15 @@ public class AttendanceController {
                 .body(data);
     }
 
+    @GetMapping("/attendances/{attId}/selfie")
+    public ResponseEntity<byte[]> selfie(@PathVariable long sessionId, @PathVariable long attId) {
+        byte[] data = service.loadSelfie(sessionId, attId);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePrivate())
+                .contentType(MediaType.IMAGE_JPEG)
+                .body(data);
+    }
+
     @GetMapping("/attempts")
     public List<AttemptDto> attempts(@PathVariable long sessionId,
                                      @RequestParam(defaultValue = "REJECTED") String state) {

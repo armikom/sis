@@ -49,6 +49,9 @@ public class DecisionEngine {
         if (input.frameCaptureEnabled() && !input.frameUploaded()) {
             flags.add(Flag.NO_FRAME);
         }
+        if (input.selfieCaptureEnabled() && !input.selfieUploaded()) {
+            flags.add(Flag.NO_SELFIE);
+        }
 
         int maxRtt = Math.max(
                 input.sync1RttMs() != null ? input.sync1RttMs() : 0,
