@@ -14,6 +14,7 @@ import '../../core/sse.dart';
 import '../../ui/widgets.dart';
 import 'clock_sync.dart';
 import 'common.dart';
+import 'manual_pick_logic.dart';
 import 'slot.dart';
 
 final _clockTime = DateFormat('HH:mm:ss', 'tr_TR');
@@ -331,7 +332,7 @@ class _SessionDashboardPageState extends State<SessionDashboardPage> {
       context,
       title: excused ? 'İzinli ekle' : 'Manuel ekle',
       maxWidth: 440,
-      builder: (_) => _ManualForm(sessionId: id, roster: _roster, studentNo: studentNo, excused: excused),
+      builder: (_) => _ManualForm(sessionId: id, roster: _roster, present: {for (final a in _attendances) a.str('studentNo')}, studentNo: studentNo, excused: excused),
     );
     if (created != null) _upsert(created);
   }
@@ -916,9 +917,10 @@ class _RecordDetailState extends State<_RecordDetail> {
 /* ---------- manual / bulk entry ---------- */
 
 class _ManualForm extends StatefulWidget {
-  const _ManualForm({required this.sessionId, required this.roster, required this.studentNo, required this.excused});
+  const _ManualForm({required this.sessionId, required this.roster, required this.present, required this.studentNo, required this.excused});
   final int sessionId;
   final List<Json> roster;
+  final Set<String> present;
   final String studentNo;
   final bool excused;
   @override
@@ -928,6 +930,7 @@ class _ManualForm extends StatefulWidget {
 class _ManualFormState extends State<_ManualForm> {
   late final _no = TextEditingController(text: widget.studentNo);
   final _note = TextEditingController();
+  final _noteFocus = FocusNode();
   late bool _excused = widget.excused;
   String _error = '';
 
@@ -935,6 +938,7 @@ class _ManualFormState extends State<_ManualForm> {
   void dispose() {
     _no.dispose();
     _note.dispose();
+    _noteFocus.dispose();
     super.dispose();
   }
 
@@ -948,10 +952,21 @@ class _ManualFormState extends State<_ManualForm> {
     return null;
   }
 
+  void _pick(String no) {
+    _no.text = no;
+    setState(() {});
+    _noteFocus.requestFocus();
+  }
+
   Future<void> _add() async {
-    final no = _no.text.trim(), note = _note.text.trim();
-    if (no.isEmpty) {
+    final note = _note.text.trim();
+    if (_no.text.trim().isEmpty) {
       setState(() => _error = 'Geçersiz öğrenci numarası.');
+      return;
+    }
+    final no = resolveManualNo(widget.roster, _no.text, widget.present);
+    if (no == null) {
+      setState(() => _error = 'Listeden bir öğrenci seçin ya da tam öğrenci numarasını yazın.');
       return;
     }
     setState(() => _error = '');
@@ -966,19 +981,39 @@ class _ManualFormState extends State<_ManualForm> {
   @override
   Widget build(BuildContext context) {
     final name = _name;
+    final picks = name == null ? rosterMatches(widget.roster, _no.text, widget.present) : const <RosterPick>[];
+    final typed = _no.text.trim();
+    final noMatch = name == null && picks.isEmpty && typed.isNotEmpty && widget.roster.isNotEmpty && !RegExp(r'^\d+$').hasMatch(typed);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       TextField(
         controller: _no,
         autofocus: widget.studentNo.isEmpty,
-        keyboardType: TextInputType.number,
         autocorrect: false,
-        style: mono(context),
         onChanged: (_) => setState(() {}),
-        onSubmitted: (_) => _add(),
-        decoration: InputDecoration(labelText: 'Öğrenci No', helperText: name),
+        onSubmitted: (_) => name == null && picks.isNotEmpty ? _pick(picks.first.studentNo) : _add(),
+        decoration: InputDecoration(
+          labelText: 'Öğrenci (numara ya da isim)',
+          hintText: 'Numara ya da isim yazın',
+          helperText: name ?? (noMatch ? 'Sınıf listesinde eşleşme yok.' : null),
+        ),
       ),
+      if (picks.isNotEmpty)
+        Container(
+          margin: const EdgeInsets.only(top: 4),
+          constraints: const BoxConstraints(maxHeight: 240),
+          decoration: BoxDecoration(border: Border.all(color: Theme.of(context).dividerColor), borderRadius: BorderRadius.circular(6)),
+          child: ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
+            for (final p in picks)
+              ListTile(
+                dense: true,
+                title: Text.rich(TextSpan(children: [TextSpan(text: p.studentNo, style: mono(context)), TextSpan(text: '  ${p.fullName}')])),
+                trailing: p.present ? const Text('Yoklamada var', style: TextStyle(fontSize: 12)) : null,
+                onTap: () => _pick(p.studentNo),
+              ),
+          ]),
+        ),
       const SizedBox(height: 12),
-      TextField(controller: _note, maxLength: 500, onSubmitted: (_) => _add(), decoration: InputDecoration(labelText: 'Not', counterText: '', hintText: _excused ? 'İzin sebebi, örn. müsabaka, rapor' : null)),
+      TextField(controller: _note, focusNode: _noteFocus, maxLength: 500, onSubmitted: (_) => _add(), decoration: InputDecoration(labelText: 'Not', counterText: '', hintText: _excused ? 'İzin sebebi, örn. müsabaka, rapor' : null)),
       CheckboxListTile(
         contentPadding: EdgeInsets.zero,
         controlAffinity: ListTileControlAffinity.leading,

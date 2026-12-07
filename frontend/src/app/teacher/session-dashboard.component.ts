@@ -7,6 +7,7 @@ import { ClockSyncService } from '../core/clock-sync.service';
 import { SseService, type SseSubscription } from '../core/sse.service';
 import { formatRemaining } from '../core/slot';
 import { MSG } from '../shared/messages';
+import { resolveManualNo, rosterMatches, type RosterPick } from './manual-pick.logic';
 import { errorMessage } from '../shared/errors';
 import { FLAG_LABELS, FLAG_DESCRIPTIONS } from '../shared/flag-labels';
 import type { SessionDto, AttendanceDto, AttemptDto, AttemptRejectedEvent, RosterEntryDto, SessionSseEvent, BulkAttendanceResult } from '../core/api.models';
@@ -127,9 +128,26 @@ import type { SessionDto, AttendanceDto, AttemptDto, AttemptRejectedEvent, Roste
             <form class="dialog" role="dialog" aria-modal="true" aria-labelledby="m-title" (click)="$event.stopPropagation()" (ngSubmit)="addManual()">
               <div class="dialog-title" id="m-title">{{ msg.dashboard.manualAdd }}</div>
               <div class="form-group">
-                <label for="m-no">{{ msg.roster.studentNo }}</label>
-                <input id="m-no" class="form-input" [(ngModel)]="manualNo" name="manualNo" inputmode="numeric" autocomplete="off" autofocus />
-                @if (manualName(); as n) { <span class="text-sm text-secondary">{{ n }}</span> }
+                <label for="m-no">{{ msg.dashboard.manualStudent }}</label>
+                <input id="m-no" class="form-input" [ngModel]="manualNo" (ngModelChange)="manualNo = $event; manualHl = 0" name="manualNo"
+                  autocomplete="off" autofocus role="combobox" aria-autocomplete="list" aria-controls="m-picks"
+                  [attr.aria-expanded]="manualPicks().length > 0" [placeholder]="msg.dashboard.manualStudentHint"
+                  (keydown.arrowdown)="moveManualHl(1, $event)" (keydown.arrowup)="moveManualHl(-1, $event)" (keydown.enter)="enterManual($event)" />
+                @if (manualName(); as n) {
+                  <span class="text-sm text-secondary">{{ n }}</span>
+                } @else if (manualPicks().length > 0) {
+                  <ul class="picks" id="m-picks" role="listbox">
+                    @for (p of manualPicks(); track p.studentNo; let k = $index) {
+                      <li role="option" [attr.aria-selected]="k === manualHl" [class.hl]="k === manualHl"
+                        (mousedown)="$event.preventDefault()" (click)="pickManual(p.studentNo)">
+                        <span class="text-mono">{{ p.studentNo }}</span> {{ p.fullName }}
+                        @if (p.present) { <span class="badge badge-success">{{ msg.dashboard.alreadyPresent }}</span> }
+                      </li>
+                    }
+                  </ul>
+                } @else if (manualNo.trim() && roster().length > 0 && !isNumber(manualNo)) {
+                  <span class="text-sm text-secondary">{{ msg.dashboard.noRosterMatch }}</span>
+                }
               </div>
               <div class="form-group">
                 <label for="m-note">{{ msg.dashboard.note }}</label>
@@ -348,6 +366,9 @@ import type { SessionDto, AttendanceDto, AttemptDto, AttemptRejectedEvent, Roste
     .selfie-cell img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 4px; background: var(--c-border); }
     .selfie-cell span { font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .selfie-name { color: var(--c-text-secondary, #666); }
+    .picks { list-style: none; margin: 4px 0 0; padding: 0; border: 1px solid var(--c-border); border-radius: 6px; max-height: 240px; overflow-y: auto; }
+    .picks li { display: flex; gap: var(--space-sm); align-items: center; padding: 6px 10px; cursor: pointer; font-size: 0.875rem; }
+    .picks li.hl, .picks li:hover { background: var(--c-primary-light); }
     .check-row { display: flex; gap: var(--space-sm); align-items: center; margin-bottom: var(--space-md); cursor: pointer; }
     .highlight { animation: flash 1s ease-out; }
     @keyframes flash { from { background: var(--c-warning-light); } to { background: transparent; } }
@@ -400,6 +421,7 @@ export class SessionDashboardComponent implements OnInit, OnDestroy {
   readonly showAbsent = signal(false);
   readonly copied = signal(false);
   readonly busy = signal(false);
+  manualHl = 0;
   manualNo = ''; manualNote = ''; manualExcused = false; detailNote = '';
   bulkText = ''; bulkNote = 'Toplu ekleme'; bulkExcused = false;
   readonly showBulk = signal(false);
@@ -556,9 +578,38 @@ export class SessionDashboardComponent implements OnInit, OnDestroy {
   openManual(studentNo: string, excused = false) {
     this.dialogError.set('');
     this.manualNo = studentNo;
+    this.manualHl = 0;
     this.manualNote = '';
     this.manualExcused = excused;
     this.showManual.set(true);
+  }
+
+  private presentNos() { return new Set(this.attendances().map(a => a.studentNo)); }
+
+  /** Roster suggestions for what is typed (number or name) in the manual-add dialog. */
+  manualPicks(): RosterPick[] { return rosterMatches(this.roster(), this.manualNo, this.presentNos()); }
+
+  isNumber(s: string) { return /^\d+$/.test(s.trim()); }
+
+  moveManualHl(d: number, e: Event) {
+    const n = this.manualPicks().length;
+    if (!n || this.manualName()) return;
+    e.preventDefault();
+    this.manualHl = (this.manualHl + d + n) % n;
+  }
+
+  /** Enter in the student field: pick the highlighted suggestion; with an exact number it submits as usual. */
+  enterManual(e: Event) {
+    const picks = this.manualPicks();
+    if (this.manualName() || !picks.length) return;
+    e.preventDefault();
+    this.pickManual(picks[Math.min(this.manualHl, picks.length - 1)].studentNo);
+  }
+
+  pickManual(no: string) {
+    this.manualNo = no;
+    this.manualHl = 0;
+    document.getElementById('m-note')?.focus();
   }
 
   /** Roster name for the number typed in the manual-add dialog, as a confirmation. */
@@ -585,9 +636,11 @@ export class SessionDashboardComponent implements OnInit, OnDestroy {
   async addManual() {
     this.dialogError.set('');
     if (!this.manualNo.trim()) { this.dialogError.set(MSG.student.invalidStudentNo); return; }
+    const no = resolveManualNo(this.roster(), this.manualNo, this.presentNos());
+    if (!no) { this.dialogError.set(MSG.dashboard.pickFromRoster); return; }
     this.busy.set(true);
     try {
-      const created = await this.api.manualAttendance(+this.id(), this.manualNo.trim(), this.manualNote || undefined,
+      const created = await this.api.manualAttendance(+this.id(), no, this.manualNote || undefined,
         this.manualExcused);
       this.manualNo = ''; this.manualNote = ''; this.manualExcused = false; this.showManual.set(false);
       this.upsert(created);
