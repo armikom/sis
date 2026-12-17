@@ -74,6 +74,8 @@ services:
       # Never delete camera frames / selfies (user decision 2026-12-17). FrameRetentionJob still runs nightly
       # but only touches sessions closed more than this many days ago.
       APP_FRAMES_RETENTION_DAYS: "36500"
+      # Never delete check-in attempts either (user decision 2026-12-17; app default is 30 days).
+      APP_RETENTION_ATTEMPT_DAYS: "36500"
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
