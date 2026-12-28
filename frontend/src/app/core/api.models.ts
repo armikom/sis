@@ -106,7 +106,12 @@ export interface SessionDto {
   effectiveLatencyThresholdMs: number; effectiveAreaThreshold: number; thresholdSource: string;
   attendanceCount: number; flaggedPendingCount: number;
   joinUrl?: string; createdAt: string;
+  /** List only: how many original sessions are behind a merged session (0: ordinary). */
+  mergedCount?: number;
+  /** Detail only: the session this one was merged into, and the originals behind a merged session. */
+  mergedIntoId?: number | null; mergedFrom?: MergedPartDto[];
 }
+export interface MergedPartDto { id: number; title: string; openedAt?: string; attendanceCount: number; }
 
 export interface DisplayConfigDto {
   sessionId: number; code: string; sessionKeyB64: string; epochStartMs: number;

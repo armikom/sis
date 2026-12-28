@@ -114,6 +114,10 @@ public class Attendance {
     @Column(name = "decided_at")
     private Instant decidedAt;
 
+    /** On a copy in a merged session: the session the record was made in, which owns the frame and selfie files. */
+    @Column(name = "merged_from_session_id")
+    private Long mergedFromSessionId;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -129,7 +133,40 @@ public class Attendance {
         this.createdAt = createdAt;
     }
 
+    /** A copy of this record for the session that its own session is merged into. */
+    public Attendance copyInto(ClassSession target) {
+        Attendance c = new Attendance(target, personId, studentNo, source, status, createdAt);
+        c.mergedFromSessionId = getSessionId();
+        c.fullName = fullName;
+        c.attemptId = attemptId;
+        c.deviceId = deviceId;
+        c.flags = flags.isEmpty() ? EnumSet.noneOf(Flag.class) : EnumSet.copyOf(flags);
+        c.minLatencyMs = minLatencyMs;
+        c.latencyThresholdMs = latencyThresholdMs;
+        c.thresholdSource = thresholdSource;
+        c.areaRatioMax = areaRatioMax;
+        c.areaThreshold = areaThreshold;
+        c.geoState = geoState;
+        c.geoLat = geoLat;
+        c.geoLng = geoLng;
+        c.geoAccuracyM = geoAccuracyM;
+        c.geoDistanceM = geoDistanceM;
+        c.clockOffsetMs = clockOffsetMs;
+        c.clockRttMs = clockRttMs;
+        c.cameraIdHash = cameraIdHash;
+        c.cameraLabel = cameraLabel;
+        c.userAgent = userAgent;
+        c.bleVerified = bleVerified;
+        c.framePath = framePath;
+        c.selfiePath = selfiePath;
+        c.teacherDecision = teacherDecision;
+        c.teacherNote = teacherNote;
+        c.decidedAt = decidedAt;
+        return c;
+    }
+
     // Getters and setters
+    public Long getMergedFromSessionId() { return mergedFromSessionId; }
     public Long getId() { return id; }
     public ClassSession getSession() { return session; }
     public long getSessionId() { return session.getId(); }

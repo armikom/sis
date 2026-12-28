@@ -17,16 +17,22 @@ public class SessionController {
 
     private final SessionService service;
     private final CalibrationService calibService;
+    private final SessionMergeService mergeService;
 
-    public SessionController(SessionService service, CalibrationService calibService) {
+    public SessionController(SessionService service, CalibrationService calibService,
+                             SessionMergeService mergeService) {
         this.service = service;
         this.calibService = calibService;
+        this.mergeService = mergeService;
     }
 
     public record SessionSummaryDto(long id, long courseId, String courseCode, String courseName, String title,
                                     String code, String status, int durationMinutes,
-                                    String closesAt, String createdAt,
-                                    long attendanceCount, long flaggedPendingCount) {}
+                                    String openedAt, String closesAt, String createdAt,
+                                    long attendanceCount, long flaggedPendingCount, int mergedCount) {}
+
+    /** One of the original sessions behind a merged session. */
+    public record MergedPartDto(long id, String title, String openedAt, long attendanceCount) {}
 
     public record SessionDetailDto(long id, String courseCode, String courseName, long courseId,
                                    Long classroomId, String classroomName,
@@ -41,7 +47,8 @@ public class SessionController {
                                    int effectiveLatencyThresholdMs, double effectiveAreaThreshold,
                                    String thresholdSource, String joinUrl,
                                    long attendanceCount, long flaggedPendingCount,
-                                   String createdAt) {}
+                                   String createdAt,
+                                   Long mergedIntoId, List<MergedPartDto> mergedFrom) {}
 
     public record CreateSessionRequest(@NotNull Long courseId, Long classroomId,
                                        @NotBlank String title, Integer durationMinutes,
@@ -51,6 +58,7 @@ public class SessionController {
 
     public record ExtendRequest(@NotNull Integer minutes) {}
     public record ReopenRequest(Integer minutes) {}
+    public record MergeRequest(@NotNull List<Long> sessionIds) {}
 
     public record CalibRunDto(long id, String label, int minLatencyMs, double maxAreaRatio,
                               int validScanCount, String createdAt) {
@@ -105,6 +113,19 @@ public class SessionController {
         return toDetail(service.reopen(id, minutes));
     }
 
+    /** Merges closed sessions of one course into a new one; the originals are kept, hidden. */
+    @PostMapping("/merge")
+    @ResponseStatus(HttpStatus.CREATED)
+    public SessionDetailDto merge(@Valid @RequestBody MergeRequest req) {
+        return toDetail(mergeService.merge(req.sessionIds()));
+    }
+
+    /** Undoes a merge: removes the merged session and returns the original sessions. */
+    @PostMapping("/{id}/unmerge")
+    public List<SessionSummaryDto> unmerge(@PathVariable long id) {
+        return mergeService.unmerge(id).stream().map(this::toSummary).toList();
+    }
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable long id) {
@@ -142,10 +163,20 @@ public class SessionController {
                 s.getCourse().getCode(), s.getCourse().getName(),
                 s.getTitle(), s.getCode(), s.getStatus().name(),
                 s.getDurationMinutes(),
+                s.getOpenedAt() != null ? s.getOpenedAt().toString() : null,
                 s.getClosesAt() != null ? s.getClosesAt().toString() : null,
                 s.getCreatedAt().toString(),
                 service.attendanceCount(s.getId()),
-                service.flaggedPendingCount(s.getId()));
+                service.flaggedPendingCount(s.getId()),
+                service.mergedParts(s.getId()).size());
+    }
+
+    public static List<MergedPartDto> mergedParts(SessionService service, ClassSession s) {
+        return service.mergedParts(s.getId()).stream()
+                .map(p -> new MergedPartDto(p.getId(), p.getTitle(),
+                        p.getOpenedAt() != null ? p.getOpenedAt().toString() : null,
+                        service.attendanceCount(p.getId())))
+                .toList();
     }
 
     private String requestBaseUrl() {
@@ -176,6 +207,7 @@ public class SessionController {
                 s.getStatus() != SessionStatus.DRAFT ? service.joinUrl(s, baseUrl) : null,
                 service.attendanceCount(s.getId()),
                 service.flaggedPendingCount(s.getId()),
-                s.getCreatedAt().toString());
+                s.getCreatedAt().toString(),
+                s.getMergedIntoId(), mergedParts(service, s));
     }
 }

@@ -91,6 +91,10 @@ public class ClassSession {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    /** Set when this session was merged into another one: it is kept as it was but hidden from lists and reports. */
+    @Column(name = "merged_into_id")
+    private Long mergedIntoId;
+
     protected ClassSession() {}
 
     public ClassSession(Course course, String title, String code, Instant createdAt) {
@@ -149,4 +153,5 @@ public class ClassSession {
     public Double getBaselineAreaRatioMax() { return baselineAreaRatioMax; }
     public void setBaselineAreaRatioMax(Double v) { this.baselineAreaRatioMax = v; }
     public Instant getCreatedAt() { return createdAt; }
+    public Long getMergedIntoId() { return mergedIntoId; }
 }

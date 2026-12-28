@@ -64,7 +64,7 @@ public class CourseStudentController {
         Map<Long, Attendance> records = attendanceRepo.findByPersonIdAndSession_Course_Id(personId, courseId).stream()
                 .collect(Collectors.toMap(Attendance::getSessionId, Function.identity(), (a, b) -> a));
         List<SessionAttendanceDto> rows = sessionRepo.findByCourseId(courseId).stream()
-                .filter(s -> s.getOpenedAt() != null)
+                .filter(s -> s.getOpenedAt() != null && s.getMergedIntoId() == null)
                 .sorted(Comparator.comparing(ClassSession::getOpenedAt))
                 .map(s -> row(s, records.get(s.getId())))
                 .toList();

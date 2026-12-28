@@ -67,7 +67,10 @@ public class AttendanceService {
     @Transactional(readOnly = true)
     public List<AttemptView> attempts(long sessionId, AttemptState state) {
         sessionService.get(sessionId);
-        List<CheckinAttempt> attempts = attemptRepo.findBySession_IdAndStateOrderByCreatedAtDesc(sessionId, state);
+        // A merged session also shows the attempts of its original sessions.
+        List<Long> ids = new java.util.ArrayList<>(List.of(sessionId));
+        sessionService.mergedParts(sessionId).forEach(p -> ids.add(p.getId()));
+        List<CheckinAttempt> attempts = attemptRepo.findBySession_IdInAndStateOrderByCreatedAtDesc(ids, state);
         if (attempts.isEmpty()) return List.of();
         // One pass over the records answers "whose attendance sits on this device?" (04 §4.6).
         Map<String, String> ownerByDevice = repo.findBySession_IdOrderByCreatedAtDesc(sessionId).stream()
@@ -85,6 +88,7 @@ public class AttendanceService {
 
     @Transactional
     public Attendance decide(long sessionId, long attId, TeacherDecision decision, String note) {
+        sessionService.getEditable(sessionId);
         Attendance att = find(sessionId, attId);
         att.setTeacherDecision(decision);
         att.setTeacherNote(Strings.clip(note, 500));
@@ -101,7 +105,7 @@ public class AttendanceService {
     /** {@code excused}: record the student as away with leave (izinli) instead of present. */
     @Transactional
     public Attendance manualAdd(long sessionId, String studentNo, String note, boolean excused) {
-        ClassSession session = sessionService.get(sessionId);
+        ClassSession session = sessionService.getEditable(sessionId);
         String no = studentNo != null ? studentNo.trim() : "";
         if (!studentNoPattern.matcher(no).matches()) {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, Map.of("studentNo", "Geçersiz format"));
@@ -133,7 +137,7 @@ public class AttendanceService {
 
     @Transactional
     public BulkResult bulkAdd(long sessionId, List<String> studentNumbers, String note, boolean excused) {
-        ClassSession session = sessionService.get(sessionId);
+        ClassSession session = sessionService.getEditable(sessionId);
         int added = 0;
         int skipped = 0;
         List<String> errors = new java.util.ArrayList<>();
@@ -172,13 +176,17 @@ public class AttendanceService {
 
     @Transactional
     public void delete(long sessionId, long attId) {
+        sessionService.getEditable(sessionId);
         Attendance att = find(sessionId, attId);
         String framePath = att.getFramePath();
         String selfiePath = att.getSelfiePath();
         repo.delete(att);
         repo.flush();
-        frameStorage.delete(framePath);
-        frameStorage.delete(selfiePath);
+        // The files of a copy in a merged session belong to the original record.
+        if (att.getMergedFromSessionId() == null) {
+            frameStorage.delete(framePath);
+            frameStorage.delete(selfiePath);
+        }
         liveEvents.attendanceDeleted(att.getSession(), attId);
     }
 
@@ -207,7 +215,7 @@ public class AttendanceService {
      */
     @Transactional
     public int reevaluate(long sessionId) {
-        ClassSession session = sessionService.get(sessionId);
+        ClassSession session = sessionService.getEditable(sessionId);
         int latencyThreshold = sessionService.effectiveLatencyThreshold(session);
         String source = sessionService.thresholdSource(session);
         double areaThreshold = sessionService.effectiveAreaThreshold(session);
@@ -215,7 +223,8 @@ public class AttendanceService {
 
         int changed = 0;
         for (Attendance a : repo.findBySession_IdOrderByCreatedAtDesc(sessionId)) {
-            if (a.getSource() != AttendanceSource.CHECKIN) continue;
+            // Copies in a merged session were measured under the calibration of their own session.
+            if (a.getSource() != AttendanceSource.CHECKIN || a.getMergedFromSessionId() != null) continue;
             Set<Flag> flags = a.getFlags().isEmpty() ? EnumSet.noneOf(Flag.class) : EnumSet.copyOf(a.getFlags());
             flags.remove(Flag.LATENCY_HIGH);
             flags.remove(Flag.SCREEN_SUSPECT);

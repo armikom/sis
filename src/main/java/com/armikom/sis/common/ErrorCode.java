@@ -19,6 +19,11 @@ public enum ErrorCode {
     RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Çok fazla deneme. Biraz bekleyin."),
     FRAME_INVALID(HttpStatus.BAD_REQUEST, "Kare geçersiz."),
     CONFLICT(HttpStatus.CONFLICT, "Çakışma."),
+    MERGE_INVALID(HttpStatus.CONFLICT,
+            "Yalnızca aynı dersin kapanmış ve daha önce birleştirilmemiş 2-10 yoklaması birleştirilebilir."),
+    UNMERGE_BLOCKED(HttpStatus.CONFLICT,
+            "Birleştirme geri alınamaz: yoklama açık ya da birleştirmeden sonra öğrenci girişi yapılmış."),
+    SESSION_MERGED(HttpStatus.CONFLICT, "Bu yoklama birleştirilmiş. İşlemi birleşik yoklamada yapın."),
     LINK_INVALID(HttpStatus.BAD_REQUEST, "Bu bağlantı artık geçerli değil. Yeni bir bağlantı isteyin."),
     INTERNAL(HttpStatus.INTERNAL_SERVER_ERROR, "Beklenmeyen bir hata oluştu.");
 

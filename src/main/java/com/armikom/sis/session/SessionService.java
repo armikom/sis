@@ -83,6 +83,7 @@ public class SessionService {
                 : status != null ? sessionRepo.findByStatus(status)
                 : sessionRepo.findAll();
         return all.stream()
+                .filter(s -> s.getMergedIntoId() == null)
                 .filter(s -> status == null || s.getStatus() == status)
                 .filter(s -> me.systemAdmin() || staffCourses.contains(s.getCourse().getId()))
                 .sorted(Comparator.comparing(ClassSession::getCreatedAt).reversed())
@@ -94,6 +95,19 @@ public class SessionService {
         ClassSession s = sessionRepo.findById(id).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
         access.requireStaff(s.getCourse().getId());
         return s;
+    }
+
+    /** Like {@link #get}, for changes: a session that was merged into another one stays as it was. */
+    @Transactional(readOnly = true)
+    public ClassSession getEditable(long id) {
+        ClassSession s = get(id);
+        if (s.getMergedIntoId() != null) throw new ApiException(ErrorCode.SESSION_MERGED);
+        return s;
+    }
+
+    /** The original sessions of a merged session, oldest first; empty for an ordinary session. */
+    public List<ClassSession> mergedParts(long id) {
+        return sessionRepo.findByMergedIntoIdOrderByOpenedAt(id);
     }
 
     @Transactional
@@ -202,7 +216,7 @@ public class SessionService {
 
     @Transactional
     public ClassSession reopen(long id, int minutes) {
-        ClassSession s = get(id);
+        ClassSession s = getEditable(id);
         if (s.getStatus() != SessionStatus.CLOSED) throw new ApiException(ErrorCode.CONFLICT);
         if (minutes < 1 || minutes > MAX_DURATION) {
             throw invalid("minutes", "1-" + MAX_DURATION + " arasında olmalı");

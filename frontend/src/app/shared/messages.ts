@@ -38,6 +38,12 @@ export const MSG = {
     reopenConfirm: 'Yoklamayı tekrar açmak istediğinize emin misiniz? Yeni bir kod oluşturulacak.',
     status: { DRAFT: 'Taslak', OPEN: 'Açık', CLOSED: 'Kapandı' },
     noData: 'Bu derse ait oturum yok.',
+    merge: 'Yoklamaları birleştir', mergeAction: 'Birleştir', merged: 'Birleşik',
+    mergeHelp: 'Aynı dersin iki kez açılmış yoklamalarını seçin. Yoklamalardan herhangi birinde katılan öğrenci katılmış sayılır; listede ve raporlarda tek yoklama görünür. Asıl kayıtlar ve fotoğraflar saklanır, birleştirme geri alınabilir.',
+    mergeSuggested: 'Yakın saatlerde açılanlar seçildi; kontrol edin.',
+    mergedFrom: 'Birleştirilen yoklamalar:', unmerge: 'Birleştirmeyi geri al',
+    unmergeConfirm: 'Birleşik yoklama kaldırılıp asıl yoklamalar geri getirilecek. Birleştirmeden sonra burada verdiğiniz kararlar ve elle eklediğiniz kayıtlar silinir. Devam edilsin mi?',
+    mergedInto: 'Bu yoklama başka bir yoklamayla birleştirildi; burada değişiklik yapılamaz.', openMerged: 'Birleşik yoklamayı aç',
   },
   dashboard: {
     attendance: 'Katılan', pending: 'İnceleme bekleyen', absent: 'Gelmeyen', excused: 'İzinli',

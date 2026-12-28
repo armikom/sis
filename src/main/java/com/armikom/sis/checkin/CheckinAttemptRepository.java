@@ -12,7 +12,8 @@ import java.util.UUID;
 
 public interface CheckinAttemptRepository extends JpaRepository<CheckinAttempt, UUID> {
     List<CheckinAttempt> findBySession_IdAndDeviceIdAndState(long sessionId, String deviceId, AttemptState state);
-    List<CheckinAttempt> findBySession_IdAndStateOrderByCreatedAtDesc(long sessionId, AttemptState state);
+    List<CheckinAttempt> findBySession_IdInAndStateOrderByCreatedAtDesc(Collection<Long> sessionIds, AttemptState state);
+    boolean existsBySession_Id(long sessionId);
     List<CheckinAttempt> findByStateAndExpiresAtBefore(AttemptState state, Instant now);
 
     @Modifying

@@ -5,6 +5,7 @@ import { ApiService } from '../core/api.service';
 import { MSG } from '../shared/messages';
 import { errorMessage } from '../shared/errors';
 import { AuthService } from '../core/auth.service';
+import { mergeable, suggestMerge } from './session-merge.logic';
 import type { CourseDto, ExamSummaryDto, RosterEntryDto, RosterImportResult, SessionDto, StaffMemberDto } from '../core/api.models';
 
 @Component({
@@ -197,7 +198,33 @@ import type { CourseDto, ExamSummaryDto, RosterEntryDto, RosterImportResult, Ses
         </a>
       }
 
-      <h2 class="mt-md">{{ msg.courses.sessions }} ({{ sessions().length }})</h2>
+      <div class="exam-head mt-md mb-md">
+        <h2>{{ msg.courses.sessions }} ({{ sessions().length }})</h2>
+        @if (mergeList().length > 1 && !merging()) {
+          <button class="btn btn-outline btn-sm" type="button" (click)="openMerge()">{{ msg.sessions.merge }}</button>
+        }
+      </div>
+      @if (merging()) {
+        <form class="card mb-md" (ngSubmit)="mergeSelected()" aria-labelledby="merge-title">
+          <strong id="merge-title">{{ msg.sessions.merge }}</strong>
+          <p class="text-sm text-secondary">{{ msg.sessions.mergeHelp }}</p>
+          @if (mergeSuggested()) { <p class="text-sm">{{ msg.sessions.mergeSuggested }}</p> }
+          <div class="merge-list">
+            @for (s of mergeList(); track s.id) {
+              <label>
+                <input type="checkbox" [checked]="mergeIds().has(s.id)" (change)="toggleMerge(s.id)" />
+                <span>{{ s.title }}</span>
+                <span class="text-sm text-secondary">{{ formatDate(s.openedAt ?? s.createdAt) }} · {{ s.attendanceCount }} katılım</span>
+              </label>
+            }
+          </div>
+          @if (mergeError()) { <p class="form-error" role="alert">{{ mergeError() }}</p> }
+          <div class="flex-gap mt-md">
+            <button class="btn btn-primary btn-sm" type="submit" [disabled]="mergeIds().size < 2 || mergeBusy()">{{ msg.sessions.mergeAction }}@if (mergeIds().size > 1) { ({{ mergeIds().size }}) }</button>
+            <button class="btn btn-outline btn-sm" type="button" (click)="merging.set(false)">İptal</button>
+          </div>
+        </form>
+      }
       @if (sessions().length === 0) {
         <p class="text-secondary">{{ msg.sessions.noData }}</p>
       }
@@ -207,6 +234,7 @@ import type { CourseDto, ExamSummaryDto, RosterEntryDto, RosterImportResult, Ses
             <div>
               <strong>{{ s.title }}</strong>
               <span class="badge" [class.badge-info]="s.status === 'DRAFT'" [class.badge-success]="s.status === 'OPEN'" [class.badge-warning]="s.status === 'CLOSED'">{{ statusLabel(s.status) }}</span>
+              @if (s.mergedCount) { <span class="badge badge-info" style="margin-left:4px">{{ msg.sessions.merged }} ({{ s.mergedCount }})</span> }
               <div class="text-sm text-secondary">{{ formatDate(s.openedAt ?? s.createdAt) }}@if (s.classroomName) { · {{ s.classroomName }} }</div>
             </div>
             <div class="text-sm text-secondary" style="text-align:right">
@@ -225,6 +253,8 @@ import type { CourseDto, ExamSummaryDto, RosterEntryDto, RosterImportResult, Ses
     .session-card:hover { text-decoration: none; border-color: var(--c-primary); }
     .roster-table { overflow: auto; max-height: 480px; border: 1px solid var(--c-border); border-radius: var(--radius-md); background: var(--c-surface); }
     .roster-table thead th { position: sticky; top: 0; background: var(--c-surface); }
+    .merge-list { max-height: 320px; overflow: auto; }
+    .merge-list label { display: flex; align-items: center; gap: 4px var(--space-sm); flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--c-border); cursor: pointer; }
     .import-errors { margin: 8px 0 0; padding-left: 20px; max-height: 200px; overflow: auto; }
     .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 var(--space-md); }
   `],
@@ -247,6 +277,12 @@ export class CourseDetailComponent implements OnInit {
   staffRole = 'INSTRUCTOR';
   readonly sessions = signal<SessionDto[]>([]);
   readonly exams = signal<ExamSummaryDto[]>([]);
+  readonly mergeList = computed(() => mergeable(this.sessions()));
+  readonly merging = signal(false);
+  readonly mergeIds = signal<ReadonlySet<number>>(new Set());
+  readonly mergeSuggested = signal(false);
+  readonly mergeBusy = signal(false);
+  readonly mergeError = signal('');
   readonly importResult = signal<RosterImportResult | null>(null);
   readonly error = signal('');
   readonly rosterSearch = signal('');
@@ -387,6 +423,36 @@ export class CourseDetailComponent implements OnInit {
       await this.api.deleteCourse(+this.id());
       this.router.navigateByUrl('/t');
     });
+  }
+
+  openMerge() {
+    const ids = suggestMerge(this.sessions());
+    this.mergeIds.set(new Set(ids));
+    this.mergeSuggested.set(ids.length > 0);
+    this.mergeError.set('');
+    this.merging.set(true);
+  }
+
+  toggleMerge(id: number) {
+    this.mergeIds.update(set => {
+      const next = new Set(set);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
+
+  async mergeSelected() {
+    if (this.mergeIds().size < 2 || this.mergeBusy()) return;
+    this.mergeError.set('');
+    this.mergeBusy.set(true);
+    try {
+      const merged = await this.api.mergeSessions([...this.mergeIds()]);
+      this.router.navigate(['/t/sessions', merged.id]);
+    } catch (e) {
+      this.mergeError.set(errorMessage(e));
+    } finally {
+      this.mergeBusy.set(false);
+    }
   }
 
   formatExamDate(d: string) {

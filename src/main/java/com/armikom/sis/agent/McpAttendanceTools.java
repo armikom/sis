@@ -12,6 +12,7 @@ import com.armikom.sis.security.DeviceHint;
 import com.armikom.sis.session.BleMode;
 import com.armikom.sis.session.ClassSession;
 import com.armikom.sis.session.GeoMode;
+import com.armikom.sis.session.SessionController;
 import com.armikom.sis.session.SessionController.SessionDetailDto;
 import com.armikom.sis.session.SessionController.SessionSummaryDto;
 import com.armikom.sis.session.SessionService;
@@ -242,8 +243,10 @@ public class McpAttendanceTools implements McpToolProvider {
     private SessionSummaryDto summary(ClassSession s) {
         return new SessionSummaryDto(s.getId(), s.getCourse().getId(), s.getCourse().getCode(),
                 s.getCourse().getName(), s.getTitle(), s.getCode(), s.getStatus().name(), s.getDurationMinutes(),
+                s.getOpenedAt() != null ? s.getOpenedAt().toString() : null,
                 s.getClosesAt() != null ? s.getClosesAt().toString() : null, s.getCreatedAt().toString(),
-                sessions.attendanceCount(s.getId()), sessions.flaggedPendingCount(s.getId()));
+                sessions.attendanceCount(s.getId()), sessions.flaggedPendingCount(s.getId()),
+                sessions.mergedParts(s.getId()).size());
     }
 
     /** Same fields as the web API's session detail; the join link uses the configured public base URL. */
@@ -270,7 +273,8 @@ public class McpAttendanceTools implements McpToolProvider {
                 s.getStatus() != SessionStatus.DRAFT ? sessions.joinUrl(s, baseUrl) : null,
                 sessions.attendanceCount(s.getId()),
                 sessions.flaggedPendingCount(s.getId()),
-                s.getCreatedAt().toString());
+                s.getCreatedAt().toString(),
+                s.getMergedIntoId(), SessionController.mergedParts(sessions, s));
     }
 
     // ---------- attendance records ----------
@@ -352,11 +356,12 @@ public class McpAttendanceTools implements McpToolProvider {
     private Map<String, Object> report(long courseId) {
         List<Map<String, Object>> sessionRows = db.sql("""
                 select id, title, opened_at, status from class_session
-                where course_id = :course and opened_at is not null order by opened_at""")
+                where course_id = :course and opened_at is not null and merged_into_id is null order by opened_at""")
                 .param("course", courseId).query().listOfRows();
         List<Map<String, Object>> rows = db.sql("""
                 select p.student_no, p.full_name,
-                    (select count(*) from class_session s where s.course_id = :course and s.opened_at is not null)
+                    (select count(*) from class_session s where s.course_id = :course and s.opened_at is not null
+                        and s.merged_into_id is null)
                         as sessions,
                     count(a.id) filter (where a.teacher_decision = 'APPROVED'
                         or (a.teacher_decision = 'NONE' and a.status = 'ACCEPTED')) as present,
@@ -365,7 +370,8 @@ public class McpAttendanceTools implements McpToolProvider {
                     count(a.id) filter (where a.teacher_decision = 'EXCUSED') as excused
                 from enrollment e join person p on p.id = e.person_id
                 left join attendance a on a.person_id = p.id and a.session_id in (
-                    select s.id from class_session s where s.course_id = :course and s.opened_at is not null)
+                    select s.id from class_session s where s.course_id = :course and s.opened_at is not null
+                        and s.merged_into_id is null)
                 where e.course_id = :course and e.deleted_at is null and e.role = 'STUDENT'
                   and p.active = true and p.deleted_at is null
                 group by p.id order by p.student_no, p.full_name""")

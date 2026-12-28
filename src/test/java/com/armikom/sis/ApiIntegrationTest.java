@@ -581,6 +581,107 @@ class ApiIntegrationTest {
         assertEquals(deviceHint.of(yd.getValue()), att.get("deviceHint").asString());
     }
 
+    void bulk(long sessionId, String... numbers) throws Exception {
+        mvc.perform(post("/api/sessions/" + sessionId + "/attendances/bulk").with(t1()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(toJson(Map.of("studentNumbers", List.of(numbers)))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.added").value(numbers.length));
+    }
+
+    ResultActions sessionPost(long id, String action) throws Exception {
+        return mvc.perform(post("/api/sessions/" + id + "/" + action).with(t1()).with(csrf()));
+    }
+
+    ResultActions merge(RequestPostProcessor who, Long... ids) throws Exception {
+        return mvc.perform(post("/api/sessions/merge").with(who).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(toJson(Map.of("sessionIds", List.of(ids)))));
+    }
+
+    @Test
+    void mergeAndUnmergeSessions() throws Exception {
+        long courseId = createCourse(t1());
+        String both = studentNo(), first = studentNo(), second = studentNo(), phoneA = studentNo(), phoneB = studentNo();
+        for (String no : List.of(both, first, second)) addRoster(courseId, no, "Öğrenci " + no);
+
+        // The same phone checks in one student in the first session and another one in the second.
+        Cookie phone = newDevice();
+        S s1 = S.of(openSession(courseId));
+        String a1 = startOk(phone, s1, phoneA);
+        scanSlots(phone, a1, s1, 180, SMALL_QR, 2, 3, 4);
+        complete(phone, a1).andExpect(status().isOk());
+        bulk(s1.id(), both, first);
+        // Rejected in the first session, present in the second: present after the merge.
+        mvc.perform(patch("/api/sessions/" + s1.id() + "/attendances/" + attendance(s1.id(), both).get("id").asLong())
+                .with(t1()).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(toJson(Map.of("decision", "REJECTED")))).andExpect(status().isOk());
+        sessionPost(s1.id(), "close").andExpect(status().isOk());
+        merge(t1(), s1.id(), s1.id()).andExpect(status().isConflict());
+
+        clock.setMillis(clock.millis() + Duration.ofMinutes(90).toMillis());
+        S s2 = S.of(openSession(courseId));
+        String a2 = startOk(phone, s2, phoneB);
+        scanSlots(phone, a2, s2, 180, SMALL_QR, 2, 3, 4);
+        complete(phone, a2).andExpect(status().isOk());
+        start(phone, s2.code(), first).andExpect(status().isConflict());   // a rejected attempt, listed after the merge
+        bulk(s2.id(), both, second);
+        merge(t1(), s1.id(), s2.id()).andExpect(status().isConflict())     // still open
+                .andExpect(jsonPath("$.code").value("MERGE_INVALID"));
+        sessionPost(s2.id(), "close").andExpect(status().isOk());
+
+        S other = S.of(openSession(createCourse(t1())));
+        sessionPost(other.id(), "close").andExpect(status().isOk());
+        merge(t1(), s1.id(), other.id()).andExpect(status().isConflict());
+        merge(t2(), s1.id(), s2.id()).andExpect(status().isForbidden());
+
+        long id = body(merge(t1(), s2.id(), s1.id()).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("CLOSED"))
+                .andExpect(jsonPath("$.attendanceCount").value(5))
+                .andExpect(jsonPath("$.mergedFrom[0].id").value(s1.id()))
+                .andExpect(jsonPath("$.mergedFrom[1].id").value(s2.id()))).get("id").asLong();
+
+        for (String no : List.of(both, first, second)) assertTrue(attendance(id, no).get("present").asBoolean());
+        for (String no : List.of(phoneA, phoneB)) {
+            JsonNode a = attendance(id, no);
+            assertTrue(a.get("pending").asBoolean(), "one phone, two students");
+            assertTrue(a.get("flags").toString().contains("DEVICE_SHARED"));
+        }
+        mvc.perform(get("/api/sessions/" + id + "/attempts").with(t1())).andExpect(jsonPath("$", hasSize(1)));
+
+        // Only the merged session is listed and counted; the originals cannot be changed.
+        mvc.perform(get("/api/sessions").param("courseId", "" + courseId).with(t1()))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].id").value(id))
+                .andExpect(jsonPath("$[0].mergedCount").value(2));
+        long personId = 0;
+        for (JsonNode r : body(mvc.perform(get("/api/courses/" + courseId + "/roster").with(t1())))) {
+            if (r.get("studentNo").asString().equals(first)) personId = r.get("personId").asLong();
+        }
+        mvc.perform(get("/api/courses/" + courseId + "/students/" + personId).with(t1()))
+                .andExpect(jsonPath("$.attendance", hasSize(1)))
+                .andExpect(jsonPath("$.attendance[0].state").value("PRESENT"));
+        mvc.perform(get("/api/sessions/" + s1.id()).with(t1())).andExpect(jsonPath("$.mergedIntoId").value(id));
+        sessionPost(s1.id(), "reopen").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SESSION_MERGED"));
+        merge(t1(), s1.id(), s2.id()).andExpect(status().isConflict());
+        sessionPost(s1.id(), "unmerge").andExpect(status().isConflict());
+
+        // Undo: the originals come back exactly as they were.
+        sessionPost(id, "unmerge").andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(2)));
+        mvc.perform(get("/api/sessions/" + id).with(t1())).andExpect(status().isNotFound());
+        mvc.perform(get("/api/sessions").param("courseId", "" + courseId).with(t1())).andExpect(jsonPath("$", hasSize(2)));
+        assertEquals("REJECTED", attendance(s1.id(), both).get("teacherDecision").asString());
+        assertTrue(attendance(s1.id(), phoneA).get("present").asBoolean());
+
+        // A merged session that was reopened and got a check-in cannot be undone.
+        long again = body(merge(t1(), s1.id(), s2.id()).andExpect(status().isCreated())).get("id").asLong();
+        S re = S.of(body(sessionPost(again, "reopen").andExpect(status().isOk())));
+        courseOfCode.put(re.code(), courseId);
+        sessionPost(again, "unmerge").andExpect(status().isConflict());
+        startOk(newDevice(), re, studentNo());
+        sessionPost(again, "close").andExpect(status().isOk());
+        sessionPost(again, "unmerge").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("UNMERGE_BLOCKED"));
+    }
+
     @Test
     void attemptOfAnotherDevice() throws Exception {
         S s = S.of(openSession(createCourse(t1())));

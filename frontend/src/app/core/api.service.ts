@@ -65,6 +65,8 @@ export class ApiService {
   extendSession(id: number, minutes: number) { return firstValueFrom(this.http.post<M.SessionDto>(`/api/sessions/${id}/extend`, { minutes })); }
   closeSession(id: number) { return firstValueFrom(this.http.post<M.SessionDto>(`/api/sessions/${id}/close`, {})); }
   reopenSession(id: number, minutes = 15) { return firstValueFrom(this.http.post<M.SessionDto>(`/api/sessions/${id}/reopen`, { minutes })); }
+  mergeSessions(sessionIds: number[]) { return firstValueFrom(this.http.post<M.SessionDto>('/api/sessions/merge', { sessionIds })); }
+  unmergeSession(id: number) { return firstValueFrom(this.http.post<M.SessionDto[]>(`/api/sessions/${id}/unmerge`, {})); }
   deleteSession(id: number) { return firstValueFrom(this.http.delete<void>(`/api/sessions/${id}`)); }
   displayConfig(id: number) { return firstValueFrom(this.http.get<M.DisplayConfigDto>(`/api/sessions/${id}/display-config`)); }
 

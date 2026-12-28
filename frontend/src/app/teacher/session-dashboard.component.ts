@@ -35,6 +35,20 @@ import type { SessionDto, AttendanceDto, AttemptDto, AttemptRejectedEvent, Roste
         </div>
       }
       @if (session(); as s) {
+        @if (s.mergedIntoId) {
+          <div class="alert alert-info" role="status">
+            <span>{{ msg.sessions.mergedInto }}</span>
+            <a class="btn btn-outline btn-sm" [href]="'/t/sessions/' + s.mergedIntoId">{{ msg.sessions.openMerged }}</a>
+          </div>
+        }
+        @if (s.mergedFrom?.length) {
+          <div class="alert alert-info">
+            <span>{{ msg.sessions.mergedFrom }}
+              @for (p of s.mergedFrom; track p.id) {@if (!$first) {, }<a [href]="'/t/sessions/' + p.id">{{ p.title }} {{ formatClock(p.openedAt) }}</a> ({{ p.attendanceCount }} kayıt)}
+            </span>
+            @if (s.status === 'CLOSED') { <button class="btn btn-outline btn-sm" (click)="act(unmergeSession)">{{ msg.sessions.unmerge }}</button> }
+          </div>
+        }
         <div class="toolbar card-toolbar">
           <strong>{{ s.courseCode }}</strong> · {{ s.title }}
           <span class="badge" [class.badge-info]="s.status==='DRAFT'" [class.badge-success]="s.status==='OPEN'" [class.badge-warning]="s.status==='CLOSED'">{{ statusLabel(s.status) }}</span>
@@ -48,7 +62,7 @@ import type { SessionDto, AttendanceDto, AttemptDto, AttemptRejectedEvent, Roste
             <a class="btn btn-outline btn-sm" [href]="'/t/sessions/' + s.id + '/display'" target="_blank" rel="noopener">{{ msg.sessions.display }}</a>
             <button class="btn btn-outline btn-sm" (click)="showCalibration()">{{ msg.dashboard.calibration }}</button>
           }
-          @if (s.status === 'CLOSED') { <button class="btn btn-primary btn-sm" (click)="act(reopenSession)">{{ msg.sessions.reopen }}</button> }
+          @if (s.status === 'CLOSED' && !s.mergedIntoId) { <button class="btn btn-primary btn-sm" (click)="act(reopenSession)">{{ msg.sessions.reopen }}</button> }
           <a class="btn btn-outline btn-sm" [href]="'/api/sessions/' + s.id + '/export.csv'" download>{{ msg.dashboard.downloadCsv }}</a>
           @if (s.status === 'DRAFT') { <button class="btn btn-danger btn-sm" (click)="act(deleteSession)">{{ msg.sessions.delete }}</button> }
         </div>
@@ -61,7 +75,7 @@ import type { SessionDto, AttendanceDto, AttemptDto, AttemptRejectedEvent, Roste
               <button class="btn btn-outline btn-sm" (click)="copyJoinUrl(s.joinUrl)">{{ copied() ? 'Kopyalandı' : 'Bağlantıyı kopyala' }}</button>
             </span>
           }
-          @if (s.thresholdSource === 'CALIBRATED' && attendances().length > 0) {
+          @if (s.thresholdSource === 'CALIBRATED' && attendances().length > 0 && !s.mergedIntoId && !s.mergedFrom?.length) {
             <button class="btn btn-outline btn-sm" (click)="act(reevaluate)">Kalibrasyona göre yeniden değerlendir</button>
           }
         </div>
@@ -568,6 +582,13 @@ export class SessionDashboardComponent implements OnInit, OnDestroy {
     this.connectSse();
   }
 
+  async unmergeSession() {
+    if (!confirm(MSG.sessions.unmergeConfirm)) return;
+    const courseId = this.session()!.courseId;
+    await this.api.unmergeSession(+this.id());
+    this.router.navigate(['/t/courses', courseId]);
+  }
+
   copyJoinUrl(url: string) {
     navigator.clipboard?.writeText(url).then(() => {
       this.copied.set(true);
@@ -742,6 +763,10 @@ export class SessionDashboardComponent implements OnInit, OnDestroy {
     if (a.status === 'ACCEPTED') return 'Kabul';
     if (a.status === 'FLAGGED') return 'Şüpheli';
     return a.status;
+  }
+
+  formatClock(iso?: string) {
+    return iso ? new Date(iso).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '';
   }
 
   formatTime(iso: string) {

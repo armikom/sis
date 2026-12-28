@@ -248,6 +248,23 @@ class _SessionDashboardPageState extends State<SessionDashboardPage> {
     });
   }
 
+  static String _hm(DateTime? d) => d == null ? '' : DateFormat('HH:mm').format(d);
+
+  Future<void> _unmerge() async {
+    if (!await confirmDialog(context,
+        title: 'Birleştirmeyi geri al',
+        message: 'Birleşik yoklama kaldırılıp asıl yoklamalar geri getirilecek. Birleştirmeden sonra burada verdiğiniz kararlar ve elle eklediğiniz kayıtlar silinir. Devam edilsin mi?',
+        confirmLabel: 'Geri al',
+        danger: true)) {
+      return;
+    }
+    await _act(() async {
+      final courseId = _session!.integer('courseId');
+      await api.post('/api/sessions/$id/unmerge');
+      if (mounted) context.go('/t/courses/$courseId');
+    });
+  }
+
   Future<void> _reevaluate() => _act(() async {
         final r = await api.post('/api/sessions/$id/reevaluate');
         await _load();
@@ -425,6 +442,22 @@ class _SessionDashboardPageState extends State<SessionDashboardPage> {
             padding: const EdgeInsets.only(bottom: 10),
             child: Notice(_info, action: IconButton(tooltip: 'Kapat', visualDensity: VisualDensity.compact, icon: const Icon(Icons.close, size: 18), onPressed: () => setState(() => _info = ''))),
           ),
+        if (s.intOrNull('mergedIntoId') != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Notice(
+              'Bu yoklama başka bir yoklamayla birleştirildi; burada değişiklik yapılamaz.',
+              action: TextButton(onPressed: () => context.push('/t/sessions/${s.integer('mergedIntoId')}'), child: const Text('Birleşik yoklamayı aç')),
+            ),
+          ),
+        if (s.list('mergedFrom').isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Notice(
+              'Birleştirilen yoklamalar: ${s.list('mergedFrom').map((p) => '${p.str('title')} ${_hm(p.date('openedAt'))} (${p.integer('attendanceCount')} kayıt)').join(', ')}',
+              action: status == 'CLOSED' ? TextButton(onPressed: _busy ? null : _unmerge, child: const Text('Geri al')) : null,
+            ),
+          ),
         _statusCard(s, status),
         const SizedBox(height: 12),
         AutoGrid(minItemWidth: 130, gap: 10, children: [
@@ -553,7 +586,7 @@ class _SessionDashboardPageState extends State<SessionDashboardPage> {
               OutlinedButton(onPressed: _busy ? null : _close, style: OutlinedButton.styleFrom(foregroundColor: c.danger), child: const Text('Kapat')),
               OutlinedButton(onPressed: _showCalibration, child: const Text('Kalibrasyon')),
             ],
-            if (status == 'CLOSED') FilledButton.icon(onPressed: _busy ? null : _reopen, icon: const Icon(Icons.replay, size: 18), label: const Text('Tekrar aç')),
+            if (status == 'CLOSED' && s.intOrNull('mergedIntoId') == null) FilledButton.icon(onPressed: _busy ? null : _reopen, icon: const Icon(Icons.replay, size: 18), label: const Text('Tekrar aç')),
             OutlinedButton.icon(onPressed: _busy ? null : _downloadCsv, icon: const Icon(Icons.download, size: 18), label: const Text('CSV indir')),
           ]),
           const SizedBox(height: 12),
@@ -568,7 +601,7 @@ class _SessionDashboardPageState extends State<SessionDashboardPage> {
                   Icon(Icons.copy, size: 14, color: c.primary),
                 ]),
               ),
-            if (calibrated && _attendances.isNotEmpty) TextButton(onPressed: _busy ? null : _reevaluate, child: const Text('Kalibrasyona göre yeniden değerlendir')),
+            if (calibrated && _attendances.isNotEmpty && s.intOrNull('mergedIntoId') == null && s.list('mergedFrom').isEmpty) TextButton(onPressed: _busy ? null : _reevaluate, child: const Text('Kalibrasyona göre yeniden değerlendir')),
           ]),
         ]),
       ),

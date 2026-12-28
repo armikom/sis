@@ -9,6 +9,7 @@ import '../../core/auth.dart';
 import '../../core/json.dart';
 import '../../ui/widgets.dart';
 import 'common.dart';
+import 'session_merge_logic.dart';
 
 class _CourseData {
   _CourseData(this.course, this.roster, this.sessions, this.exams, this.staff);
@@ -294,13 +295,21 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
             icon: Icons.event_available_outlined,
             action: OutlinedButton(onPressed: () => context.push('/t/sessions/new?courseId=$id'), child: const Text('Yeni oturum')),
           )
-        else
+        else ...[
+          if (mergeable(d.sessions).length > 1) ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(onPressed: () => _openMerge(d), icon: const Icon(Icons.merge, size: 18), label: const Text('Yoklamaları birleştir')),
+            ),
+            const SizedBox(height: 12),
+          ],
           ListCard(children: [
             for (final s in d.sessions)
               RowTile(
                 title: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   Text(s.str('title')),
                   Pill(sessionStatusLabel(s.str('status')), tone: sessionStatusTone(s.str('status'))),
+                  if (s.integer('mergedCount') > 0) Pill('Birleşik (${s.integer('mergedCount')})', tone: Tone.info),
                 ]),
                 subtitle: Text([fmtDateTime(s.date('openedAt') ?? s.date('createdAt')), if (s.strOrNull('classroomName') != null) s.str('classroomName')].join(' · ')),
                 trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
@@ -313,7 +322,15 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                 },
               ),
           ]),
+        ],
       ];
+
+  Future<void> _openMerge(_CourseData d) async {
+    final mergedId = await showAdaptiveSheet<int>(context, title: 'Yoklamaları birleştir', builder: (_) => MergeForm(sessions: d.sessions));
+    if (mergedId == null || !mounted) return;
+    await context.push('/t/sessions/$mergedId');
+    if (mounted) unawaited(_load());
+  }
 
   List<Widget> _exams(_CourseData d) => [
         Align(
@@ -663,5 +680,61 @@ class _SettingsFormState extends State<_SettingsForm> {
         const SizedBox(height: 16),
         FormError(_error),
         BusyButton(onPressed: _save, label: 'Kaydet', expand: true),
+      ]);
+}
+
+/// Picks the closed sessions to merge; pops with the id of the merged session.
+class MergeForm extends StatefulWidget {
+  const MergeForm({super.key, required this.sessions});
+  final List<Json> sessions;
+  @override
+  State<MergeForm> createState() => _MergeFormState();
+}
+
+class _MergeFormState extends State<MergeForm> {
+  late final List<Json> _list = mergeable(widget.sessions);
+  late final Set<int> _ids = suggestMerge(widget.sessions).toSet();
+  late final bool _suggested = _ids.isNotEmpty;
+  bool _busy = false;
+  String _error = '';
+
+  Future<void> _merge() async {
+    setState(() {
+      _busy = true;
+      _error = '';
+    });
+    try {
+      final merged = await api.post('/api/sessions/merge', {'sessionIds': _ids.toList()});
+      if (mounted) Navigator.pop(context, Map<String, dynamic>.from(merged as Map).integer('id'));
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = errorText(e);
+          _busy = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(
+          'Aynı dersin iki kez açılmış yoklamalarını seçin. Yoklamalardan herhangi birinde katılan öğrenci katılmış sayılır; listede ve raporlarda tek yoklama görünür. Asıl kayıtlar ve fotoğraflar saklanır, birleştirme geri alınabilir.',
+          style: context.text.bodySmall,
+        ),
+        if (_suggested) ...[const SizedBox(height: 8), Text('Yakın saatlerde açılanlar seçildi; kontrol edin.', style: context.text.bodyMedium)],
+        const SizedBox(height: 8),
+        for (final s in _list)
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: _ids.contains(s.integer('id')),
+            title: Text(s.str('title')),
+            subtitle: Text('${fmtDateTime(s.date('openedAt') ?? s.date('createdAt'))} · ${s.integer('attendanceCount')} katılım'),
+            onChanged: _busy ? null : (v) => setState(() => v == true ? _ids.add(s.integer('id')) : _ids.remove(s.integer('id'))),
+          ),
+        FormError(_error),
+        const SizedBox(height: 12),
+        FilledButton(onPressed: _busy || _ids.length < 2 ? null : _merge, child: Text(_ids.length < 2 ? 'Birleştir' : 'Birleştir (${_ids.length})')),
       ]);
 }
