@@ -38,12 +38,16 @@ class Me {
         username = j.strOrNull('username'),
         systemAdmin = j.flag('systemAdmin'),
         staff = j.flag('staff'),
+        viewAsCourseId = (j['viewAs'] as Map?)?['courseId'] as int?,
         courses = j.list('courses').map(MyCourse.new).toList();
   final int id;
   final String fullName, nickname;
   final String? email, studentNo, username;
   final bool systemAdmin, staff;
   final List<MyCourse> courses;
+
+  /// Set while a staff member looks at this course as the student (read-only).
+  final int? viewAsCourseId;
 
   bool get hasStudentCourses => courses.any((c) => c.isStudent);
 }
@@ -121,6 +125,12 @@ class Auth extends ChangeNotifier {
     if (m != null) token = Uri.decodeComponent(m.group(1)!);
     return _signedIn(await api.post('/api/auth/verify', {'token': token}));
   }
+
+  /// Look at the course as one of its students (staff); read-only until [endViewAs].
+  Future<Me> viewAs(int courseId, int personId) async =>
+      _signedIn(await api.post('/api/auth/view-as', {'courseId': courseId, 'personId': personId}));
+
+  Future<Me> endViewAs() async => _signedIn(await api.delete('/api/auth/view-as'));
 
   Future<void> logout() async {
     try {

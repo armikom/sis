@@ -140,6 +140,10 @@ export const MSG = {
     answered: (n: number) => `${n} öğrenci yanıtladı`, classAvgPoints: 'Sınıf ortalaması', options: 'Seçenekler',
     print: 'Yazdır / PDF', group: 'Soru grubu',
   },
+  viewAs: {
+    start: 'Öğrenci olarak gör', startHint: 'SIS\'i bu öğrencinin gördüğü gibi açar. Yalnızca bakabilirsiniz, onun adına işlem yapılmaz.',
+    banner: 'Öğrenci görünümü', readOnly: 'yalnızca bakabilirsiniz', back: 'Hesabıma dön',
+  },
   courseStudent: {
     title: 'Öğrenci', inactive: 'Pasif', nickname: 'Takma ad', lastLogin: 'Son giriş', never: 'hiç giriş yapmadı',
     summary: 'Özet', tabs: { attendance: 'Devam', exams: 'Sınavlar', pool: 'Soru bankası' },

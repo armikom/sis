@@ -69,6 +69,19 @@ export class AuthService {
     this.router.navigateByUrl('/login');
   }
 
+  /** Look at the course as one of its students. Full page load: nothing cached for the staff member may stay. */
+  async viewAs(courseId: number, personId: number): Promise<void> {
+    await this.api.viewAs(courseId, personId);
+    window.location.assign(`/courses/${courseId}`);
+  }
+
+  /** Back from the student view to the student's page in the staff area. */
+  async endViewAs(): Promise<void> {
+    const me = this.user();
+    await this.api.endViewAs();
+    window.location.assign(me?.viewAs ? `/t/courses/${me.viewAs.courseId}/students/${me.id}` : '/t');
+  }
+
   /** Where a person lands after signing in: staff → /t, students → /courses. */
   homeUrl(): string {
     return this.isStaff() ? '/t' : '/courses';

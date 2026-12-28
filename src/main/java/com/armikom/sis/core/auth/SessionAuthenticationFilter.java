@@ -1,5 +1,7 @@
 package com.armikom.sis.core.auth;
 
+import com.armikom.sis.common.ErrorCode;
+import com.armikom.sis.security.JsonErrors;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -15,14 +17,19 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
 /**
  * Turns the {@code sis_session} cookie into a Spring Security {@code Authentication} whose principal is a
  * {@link SisPrincipal}. Authorities: {@code ROLE_USER}, plus {@code ROLE_ADMIN} for system administrators.
+ * While a staff member views SIS as a student, everything but reading and {@code /api/auth/**} is refused here.
  * Only API/actuator requests are looked up, static files never touch the database.
  */
 @Component
 public class SessionAuthenticationFilter extends OncePerRequestFilter {
+
+    private static final Set<String> READ_METHODS = Set.of("GET", "HEAD", "OPTIONS");
 
     private final UserSessionService sessions;
 
@@ -41,7 +48,14 @@ public class SessionAuthenticationFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String token = sessions.tokenOf(request);
         if (token != null) {
-            sessions.principalFor(token).ifPresent(p -> {
+            Optional<SisPrincipal> principal = sessions.principalFor(token);
+            if (principal.isPresent() && principal.get().viewAs() != null
+                    && !READ_METHODS.contains(request.getMethod())
+                    && !request.getRequestURI().startsWith("/api/auth/")) {
+                JsonErrors.write(response, ErrorCode.VIEW_ONLY);
+                return;
+            }
+            principal.ifPresent(p -> {
                 List<GrantedAuthority> authorities = new ArrayList<>(2);
                 authorities.add(new SimpleGrantedAuthority("ROLE_USER"));
                 if (p.systemAdmin()) authorities.add(new SimpleGrantedAuthority("ROLE_ADMIN"));

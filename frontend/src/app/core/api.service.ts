@@ -13,6 +13,8 @@ export class ApiService {
   requestLink(email: string) { return firstValueFrom(this.http.post<M.LinkRequestResult>('/api/auth/request', { email })); }
   verifyLink(token: string) { return firstValueFrom(this.http.post<M.MeDto>('/api/auth/verify', { token })); }
   logout() { return firstValueFrom(this.http.post<void>('/api/auth/logout', {})); }
+  viewAs(courseId: number, personId: number) { return firstValueFrom(this.http.post<M.MeDto>('/api/auth/view-as', { courseId, personId })); }
+  endViewAs() { return firstValueFrom(this.http.delete<M.MeDto>('/api/auth/view-as')); }
   me() { return firstValueFrom(this.http.get<M.MeDto>('/api/auth/me')); }
 
   /* People (system admin) */

@@ -53,6 +53,7 @@ public class CourseAccess {
     /** My live role in the course, if I am enrolled (system admins without an enrollment get empty). */
     public Optional<EnrollmentRole> roleIn(long courseId) {
         return currentPersonOptional()
+                .filter(p -> p.maySeeCourse(courseId))
                 .flatMap(p -> enrollmentRepo.findLive(courseId, p.personId()))
                 .map(e -> e.getRole());
     }

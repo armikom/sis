@@ -8,7 +8,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 /** Writes the standard error body from servlet filters/handlers that run outside MVC. */
-final class JsonErrors {
+public final class JsonErrors {
 
     private JsonErrors() {}
 
@@ -16,7 +16,7 @@ final class JsonErrors {
         return "{\"code\":\"" + code.name() + "\",\"message\":\"" + escape(code.message()) + "\",\"details\":{}}";
     }
 
-    static void write(HttpServletResponse response, ErrorCode code) throws IOException {
+    public static void write(HttpServletResponse response, ErrorCode code) throws IOException {
         if (response.isCommitted()) return;
         response.setStatus(code.httpStatus().value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);

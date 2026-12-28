@@ -24,6 +24,10 @@ public enum ErrorCode {
     UNMERGE_BLOCKED(HttpStatus.CONFLICT,
             "Birleştirme geri alınamaz: yoklama açık ya da birleştirmeden sonra öğrenci girişi yapılmış."),
     SESSION_MERGED(HttpStatus.CONFLICT, "Bu yoklama birleştirilmiş. İşlemi birleşik yoklamada yapın."),
+    VIEW_ONLY(HttpStatus.FORBIDDEN,
+            "Öğrenci görünümündesiniz: yalnızca bakabilirsiniz. İşlem yapmak için kendi hesabınıza dönün."),
+    VIEW_AS_NOT_ALLOWED(HttpStatus.CONFLICT,
+            "Bu kişi öğrenci olarak görüntülenemez: hesabı pasif ya da başka bir yetkisi (hoca, asistan, yönetici) var."),
     LINK_INVALID(HttpStatus.BAD_REQUEST, "Bu bağlantı artık geçerli değil. Yeni bir bağlantı isteyin."),
     INTERNAL(HttpStatus.INTERNAL_SERVER_ERROR, "Beklenmeyen bir hata oluştu.");
 

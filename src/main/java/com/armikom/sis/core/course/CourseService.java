@@ -56,6 +56,7 @@ public class CourseService {
         List<Course> courses = me.systemAdmin() ? courseRepo.findAllByOrderByTermDescCodeAsc()
                 : courseRepo.findLiveForPerson(me.personId());
         return courses.stream()
+                .filter(c -> me.maySeeCourse(c.getId()))
                 .map(c -> new CourseView(c, roles.get(c.getId()), enrollmentRepo.rosterCount(c.getId())))
                 .toList();
     }

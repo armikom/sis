@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api.dart';
+import '../../core/auth.dart';
 import '../../core/json.dart';
 import '../../ui/widgets.dart';
 import 'common.dart';
@@ -169,6 +170,25 @@ class _CourseStudentPageState extends State<CourseStudentPage> {
             ]),
           ),
         ),
+        if (s.flag('active', true)) ...[
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Tooltip(
+              message: 'SIS\'i bu öğrencinin gördüğü gibi açar. Yalnızca bakabilirsiniz, onun adına işlem yapılmaz.',
+              child: BusyButton(
+                outlined: true,
+                icon: Icons.visibility_outlined,
+                label: 'Öğrenci olarak gör',
+                onPressed: () async {
+                  final router = GoRouter.of(context);
+                  final me = await guard(context, () => auth.viewAs(courseId, widget.personId));
+                  if (me != null) router.go('/courses/$courseId');
+                },
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         AutoGrid(minItemWidth: 200, gap: 12, children: [
           if (_showAttendance)

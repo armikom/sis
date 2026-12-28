@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../core/api.service';
+import { AuthService } from '../core/auth.service';
 import { PoolApiService } from '../pool/pool-api.service';
 import { MSG } from '../shared/messages';
 import { errorMessage } from '../shared/errors';
@@ -41,6 +42,9 @@ type Tab = 'attendance' | 'exams' | 'pool';
               <span>{{ m.lastLogin }}: {{ s.lastLoginAt ? dt(s.lastLoginAt) : m.never }}</span>
             </div>
           </div>
+          @if (s.active) {
+            <button class="btn btn-outline btn-sm view-as" [title]="msg.viewAs.startHint" [disabled]="switching()" (click)="viewAs()">{{ msg.viewAs.start }}</button>
+          }
         </header>
 
         <section class="tiles" [attr.aria-label]="m.summary">
@@ -271,7 +275,8 @@ type Tab = 'attendance' | 'exams' | 'pool';
     </div>
   `,
   styles: [`
-    .profile { display: flex; gap: var(--space-md); align-items: center; margin-bottom: var(--space-md); }
+    .view-as { margin-left: auto; }
+    .profile { display: flex; flex-wrap: wrap; gap: var(--space-md); align-items: center; margin-bottom: var(--space-md); }
     .profile h1 { margin: 0 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .avatar { flex: 0 0 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 1.2rem;
       background: var(--c-primary-light); color: var(--c-primary); }
@@ -310,6 +315,7 @@ type Tab = 'attendance' | 'exams' | 'pool';
 })
 export class CourseStudentComponent {
   private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
   private readonly poolApi = inject(PoolApiService);
   readonly msg = MSG;
   readonly m = MSG.courseStudent;
@@ -327,6 +333,7 @@ export class CourseStudentComponent {
   readonly error = signal('');
   readonly learningError = signal('');
   readonly poolError = signal('');
+  readonly switching = signal(false);
   readonly tab = signal<Tab>('attendance');
 
   readonly showAttendance = computed(() => this.course()?.attendanceEnabled !== false || (this.s()?.attendance.length ?? 0) > 0);
@@ -359,6 +366,17 @@ export class CourseStudentComponent {
   time(iso: string) {
     const d = new Date(iso);
     return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  async viewAs() {
+    this.error.set('');
+    this.switching.set(true);
+    try {
+      await this.auth.viewAs(Number(this.id()), Number(this.personId()));
+    } catch (e) {
+      this.error.set(errorMessage(e));
+      this.switching.set(false);
+    }
   }
 
   private async load(courseId: string, personId: string) {

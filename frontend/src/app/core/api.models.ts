@@ -9,6 +9,8 @@ export interface MyCourseDto {
 export interface MeDto {
   id: number; fullName: string; email: string | null; studentNo: string | null; nickname: string;
   username: string | null; systemAdmin: boolean; staff: boolean; courses: MyCourseDto[];
+  /** Set while a staff member looks at the course as this student (read-only). */
+  viewAs?: { courseId: number; actorName: string } | null;
 }
 /** @deprecated use MeDto */
 export type AuthUser = MeDto;

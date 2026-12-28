@@ -1,5 +1,6 @@
 package com.armikom.sis.core;
 
+import com.armikom.sis.core.course.EnrollmentRole;
 import com.armikom.sis.core.mail.MailService;
 import com.armikom.sis.core.person.Person;
 import com.armikom.sis.crypto.Base32;
@@ -120,6 +121,82 @@ class CoreApiIntegrationTest extends ApiTestSupport {
         var b = get("/api/auth/me");
         if (cookie != null) b.cookie(cookie);
         return mvc.perform(b);
+    }
+
+    // ---- student view ---------------------------------------------------------------------------
+
+    ResultActions viewAs(User staff, CourseRef course, long personId) throws Exception {
+        return doPost(staff, "/api/auth/view-as", Map.of("courseId", course.id(), "personId", personId));
+    }
+
+    @Test
+    void staffViewsTheirCourseAsAStudentReadOnly() throws Exception {
+        User owner = newStaff();
+        User other = newStaff();
+        CourseRef course = newCourse(owner, true, 2);
+        CourseRef foreign = newCourse(other, true, 2);
+        User student = newStudent(course);
+        enroll(foreign, student);
+        long chapter = chapter(owner, course, 1, "Giriş");
+        long question = approvedQuestion(owner, owner, course, chapter, "B");
+
+        viewAs(owner, course, student.id()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(student.id())).andExpect(jsonPath("$.staff").value(false))
+                .andExpect(jsonPath("$.viewAs.courseId").value(course.id()))
+                .andExpect(jsonPath("$.viewAs.actorName").value(owner.name()));
+
+        // Same cookie, now the student; only the course the view was opened from.
+        doGet(owner, "/api/auth/me").andExpect(jsonPath("$.id").value(student.id()))
+                .andExpect(jsonPath("$.courses.length()").value(1));
+        doGet(owner, "/api/courses").andExpect(jsonPath("$.length()").value(1));
+        doGet(owner, "/api/courses/" + course.id() + "/my-results").andExpect(status().isOk());
+        doGet(owner, "/api/courses/" + foreign.id() + "/my-results").andExpect(status().isForbidden());
+        doGet(owner, "/api/pool/courses/" + foreign.id() + "/chapters").andExpect(status().isForbidden());
+        assertFalse(getQuestion(owner, question).get("revealed").asBoolean());
+
+        // No staff rights and no writing in the student's name.
+        doGet(owner, "/api/courses/" + course.id() + "/roster").andExpect(status().isForbidden());
+        doPost(owner, "/api/pool/questions/" + question + "/attempt", Map.of("selected", "B"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("VIEW_ONLY"));
+        doPost(owner, "/api/mcp-token", Map.of()).andExpect(status().isForbidden());
+        assertEquals(0, count("select count(*) from question_attempt where person_id = ?", student.id()));
+        assertEquals(0, count("select count(*) from mcp_token where person_id = ?", student.id()));
+        viewAs(owner, course, student.id()).andExpect(status().isForbidden());
+
+        // The student's own session is untouched, and the way back restores everything.
+        doGet(student, "/api/auth/me").andExpect(jsonPath("$.viewAs").doesNotExist())
+                .andExpect(jsonPath("$.courses.length()").value(2));
+        doDelete(owner, "/api/auth/view-as").andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(owner.id())).andExpect(jsonPath("$.staff").value(true));
+        doGet(owner, "/api/courses/" + course.id() + "/roster").andExpect(status().isOk());
+    }
+
+    @Test
+    void studentViewIsRefusedWithoutRightsAndEndsWithThem() throws Exception {
+        User owner = newStaff();
+        User other = newStaff();
+        User admin = newAdmin();
+        CourseRef course = newCourse(owner, false, 2);
+        User student = newStudent(course);
+        User classmate = newStudent(course);
+
+        viewAs(student, course, classmate.id()).andExpect(status().isForbidden());
+        viewAs(other, course, student.id()).andExpect(status().isForbidden());
+        viewAs(null, course, student.id()).andExpect(status().isUnauthorized());
+        // Not a student of the course, or a person with rights of their own.
+        viewAs(owner, course, other.id()).andExpect(status().isConflict());
+        viewAs(owner, course, admin.id()).andExpect(status().isConflict());
+        addEnrollment(newCourse(other, false, 2), classmate.id(), EnrollmentRole.ASSISTANT);
+        viewAs(owner, course, classmate.id()).andExpect(status().isConflict());
+
+        viewAs(admin, course, student.id()).andExpect(status().isOk());
+        doGet(admin, "/api/admin/persons").andExpect(status().isForbidden());
+        doDelete(admin, "/api/auth/view-as").andExpect(jsonPath("$.systemAdmin").value(true));
+
+        // Removed from the roster: the session falls back to the staff member.
+        viewAs(owner, course, student.id()).andExpect(status().isOk());
+        doDelete(admin, "/api/courses/" + course.id() + "/roster/" + student.id()).andExpect(status().is2xxSuccessful());
+        doGet(owner, "/api/auth/me").andExpect(jsonPath("$.id").value(owner.id()));
     }
 
     // ---- magic link -----------------------------------------------------------------------------
